@@ -5,7 +5,7 @@ import {
   kpi, number, segment, sourceTable, table, timeLabel, wireSegment,
 } from './ui.js';
 
-const statusLabels = {done: 'Đã xong', active: 'Đang làm', pending: 'Chưa ghi nhận'};
+const statusLabels = {done: 'Xong', active: 'Đang làm', pending: 'Chưa ghi nhận'};
 const periods = [['day', 'Ngày'], ['month', 'Tháng']];
 const trendRegions = ['TP.HCM', 'Cả nước'];
 const metricValue = (rows, experiment, metric, option = '', label = '') => rows.find(row =>
@@ -36,7 +36,7 @@ export async function overview(main, query, signal) {
     ['CO mùa khô / mùa mưa', seasonRatio, 2, '×', '#phan-tich'],
     ['Cụm K-Means', val('clusters'), 0, '', '#phan-tich'],
     ['Ô–ngày vượt P95', val('exceedances'), 0, '', '#phan-tich'],
-    ['Độ trễ TB phát lại · chu kỳ 5 giây', val('replay_delay'), 1, ' giây', '#streaming'],
+    ['Độ trễ TB phát lại', val('replay_delay'), 1, ' giây', '#streaming', 'Thí nghiệm · trigger 5 s'],
   ].filter(([, value]) => Number.isFinite(value));
   main.innerHTML = heading('Tổng quan', 'Quan trắc cột CO trên Việt Nam bằng dữ liệu vệ tinh',
     data.updated ? '<span class="time-chip" title="Mốc cập nhật số đo dự án">' + icon('calendar', 15) + ' Số đo ' + e(timeLabel(data.updated)) + '</span>' : '') +
@@ -57,8 +57,9 @@ export async function overview(main, query, signal) {
     '<div class="stack"><section class="card">' + cardHead('Tiến độ đồ án', completed + '/' + data.stages.length + ' giai đoạn đã hoàn tất',
       '<a class="button" href="#nhat-ky">Nhật ký</a>') + '<div class="stage-list">' + stages + '</div></section>' +
     (outcomes.length ? '<section class="card">' + cardHead('Kết quả nổi bật') + '<div class="stage-list">' +
-      outcomes.map(([label, value, digits, unit, href]) => '<a class="result-item" href="' + href +
-        '"><span>' + e(label) + '</span><strong>' + number(value, digits) + unit + '</strong></a>').join('') +
+      outcomes.map(([label, value, digits, unit, href, note]) => '<a class="result-item" href="' + href +
+        '"><span>' + e(label) + (note ? '<br><small>' + e(note) + '</small>' : '') +
+        '</span><strong>' + number(value, digits) + unit + '</strong></a>').join('') +
       '</div></section>' : '') +
     '<section class="card">' + cardHead('Nguồn quan trắc') +
     '<div class="tile-list"><span class="badge">Sentinel-5P</span><span class="badge">NASA FIRMS</span><span class="badge">Open-Meteo</span></div>' +
@@ -260,13 +261,23 @@ export async function trends(main, query, signal) {
   update('month');
 }
 
+function mainCorrelation(rows) {
+  const value = rows.find(row => row.vung === 'Cả nước' && row.mua === 'ca_nam' && Number(row.tre_ngay) === 0)?.r;
+  return value == null || value === '' ? '' : 'r = ' + number(Number(value), 3);
+}
+
 export async function fire(main, query, signal) {
   const [data, overviewData, boundary] = await Promise.all([get('analysis/fire', signal), get('overview', signal), getBoundary()]);
   if (signal.aborted) return;
   const scopes = Object.keys(data.preview);
   const defaultRegion = scopes.includes('Cả nước') ? 'Cả nước' : scopes[0];
+  const primary = mainCorrelation(data.lag);
   main.innerHTML = heading('CO & điểm cháy', 'So sánh quan trắc Sentinel-5P với phát hiện cháy NASA FIRMS') +
-    '<div class="stack"><div class="layout"><section class="card">' + cardHead('Tương quan chuỗi theo ngày', 'Pearson r · một quan sát ghép cặp cho mỗi ngày và vùng') +
+    '<div class="stack"><div class="layout"><section class="card">' + cardHead('Tương quan chuỗi ngày · còn mùa vụ', 'Pearson r · một quan sát ghép cặp cho mỗi ngày và vùng') +
+    '<p class="note">' + (data.preview['Cả nước']?.['0']?.r == null ? '' :
+      '<b>r = ' + number(data.preview['Cả nước']['0'].r, 3) + '</b> cùng ngày trên toàn quốc. ') +
+    'Chuỗi tổng hợp còn ảnh hưởng mùa vụ.' + (primary ? ' <a href="#phan-tich">Kết luận chính GĐ05</a> dùng ô–ngày, CO đã trừ nền tháng (' +
+      primary + ' cùng ngày).' : '') + '</p><div class="spacer"></div>' +
     (scopes.length ? '<div class="controls"><label class="field"><span>Vùng</span><select id="fire-region">' +
       scopes.map(region => '<option' + (region === defaultRegion ? ' selected' : '') + '>' + e(region) + '</option>').join('') +
       '</select></label><div class="field"><span>Cháy trước ngày đo CO</span>' + segment('Độ trễ ngày', [['0', '0 ngày'], ['1', '1 ngày'], ['2', '2 ngày']], '0') +
@@ -346,11 +357,14 @@ export async function ml(main, query, signal) {
   const p95Total = measure('nguong', 'so_o_thang');
   const fireNear = measure('nguong', 'ti_le_co_chay_gan', 'vuot_nguong');
   const fireRegular = measure('nguong', 'ti_le_co_chay_gan', 'binh_thuong');
+  const primary = mainCorrelation(data.correlations);
   const waiting = empty('Chờ bảng xuất GĐ05');
 
   main.innerHTML = heading('Phân tích & ML', 'Mùa vụ, điểm cháy và ước lượng cột CO trên dữ liệu vệ tinh') +
     '<div class="stack"><div class="layout"><section class="card">' +
-    cardHead('CO & điểm cháy theo độ trễ', 'Tương quan Pearson trên các ô–ngày ở đất liền Việt Nam') +
+    cardHead('Tương quan ô–ngày · CO trừ nền tháng', 'Kết quả Pearson chính của GĐ05 · các ô đất liền Việt Nam') +
+    (primary ? '<p class="note"><b>Kết luận chính · ' + primary + '</b> cùng ngày trên toàn quốc, sau khi trừ trung bình tháng của từng ô. ' +
+      '<a href="#diem-chay">Tương quan chuỗi ngày</a> còn ảnh hưởng mùa vụ.</p><div class="spacer"></div>' : '') +
     correlationPanel(data.correlations) + '</section><section class="card">' +
     cardHead('Mùa khô và mùa mưa', 'Cột CO trung bình cả nước · mol/m²') +
     (seasonalRatio === null ? waiting : '<p class="result-badge">' + number(seasonalRatio, 2) + ' lần vào mùa khô so với mùa mưa</p>' +
@@ -375,7 +389,7 @@ export async function ml(main, query, signal) {
     (gain === null ? '' : '<p class="note"><b>GBT giảm RMSE ' + number(gain, 1) +
       '%</b> so với mốc khí hậu ô–tháng. Mức cải thiện thấp hơn mục tiêu giảm 10%.</p>') +
     (data.models.length ? '<div class="spacer">' + table(['Mô hình', 'RMSE', 'MAE', 'R²'],
-      data.models.map(row => [e(modelLabels[row.mo_hinh] || row.mo_hinh), number(row.rmse, 5), number(row.mae, 5), number(row.r2, 3)])) +
+      data.models.map(row => [e(modelLabels[row.mo_hinh] || row.mo_hinh), number(row.rmse, 5, 5), number(row.mae, 5, 5), number(row.r2, 3, 3)])) +
       '</div><p class="card-foot">RMSE và MAE tính theo mol/m². Mốc khí hậu dùng trung bình của từng ô và tháng năm 2024.' +
       (gbt ? ' Tập đánh giá có ' + number(gbt.so_dong_test) + ' dòng.' : '') + '</p>' : waiting) + '</section></div>' +
     (data.forecast.length ? '<section class="card">' + cardHead('Quan trắc và ước lượng cột CO', 'mol/m² · Tập kiểm tra năm 2025',
@@ -463,13 +477,118 @@ export async function ml(main, query, signal) {
     }
   }
 }
+function alertExcess(row) {
+  if (Number.isFinite(row.vuot_pct)) return row.vuot_pct;
+  const quotient = ratio(row.co_tb, row.nguong);
+  return quotient === null ? null : Math.max(0, (quotient - 1) * 100);
+}
+
+function satelliteTime(value) {
+  if (!value) return '—';
+  const utc = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : value + 'Z';
+  return timeLabel(utc, true);
+}
+
+function newBatchRun(batches, i) {
+  if (!i) return false;
+  const current = batches[i];
+  const previous = batches[i - 1];
+  const gap = Date.parse(current.thoi_diem) - Date.parse(previous.thoi_diem);
+  return gap > 30000 || (Number.isFinite(current.batch) && Number.isFinite(previous.batch) && current.batch <= previous.batch);
+}
+
 export async function stream(main, query, signal) {
   main.innerHTML = heading('Gần thời gian thực', 'Kafka và Spark Structured Streaming') +
     '<div id="stream-body">' + empty('Đang đọc trạng thái') + '</div>';
   const host = main.querySelector('#stream-body');
   let timer;
   let pending = false;
+  let minimumOnly = true;
   signal.addEventListener('abort', () => clearTimeout(timer), {once: true});
+
+  function renderStream(data) {
+    const state = data.state || {};
+    const status = String(state.status || state.trang_thai || '').toLowerCase();
+    const now = state.updated_at || state.cap_nhat;
+    const running = ['running', 'live', 'active', 'dang_chay', 'đang chạy'].includes(status);
+    const replay = ['replay', 'phat_lai', 'phát lại'].includes(status) || (running && state.mode === 'replay');
+    const active = running && !replay;
+    const text = replay ? 'Đang nhận lô phát lại' : active ? 'Đang nhận dữ liệu gần thực' : 'Demo streaming đang tắt';
+    const latency = state.latency_seconds ?? state.do_tre_giay;
+    const throughput = state.rows_per_second ?? state.throughput;
+    const delay5 = metricValue(data.metrics, 'stream', 'do_tre_tb', 'trigger_5s');
+    const delay30 = metricValue(data.metrics, 'stream', 'do_tre_tb', 'trigger_30s');
+    const fastest = data.metrics.find(row => row.thi_nghiem === 'stream' &&
+      row.chi_so === 'producer_ban_ghi_moi_giay' && row.phuong_an === 'toi_da_5s')?.gia_tri;
+    const alertRows = data.alerts.map(row => ({row, excess: alertExcess(row)}))
+      .filter(({excess}) => !minimumOnly || (excess !== null && excess >= 1))
+      .map(({row, excess}) => {
+        const region = row.vung_trong_tam || row.vung;
+        const place = row.tinh || region || '—';
+        const secondary = [region && region !== place ? region : '',
+          row.o_lat != null && row.o_lon != null ? 'Ô ' + row.o_lat + ' / ' + row.o_lon : ''].filter(Boolean);
+        const land = Number.isFinite(row.ty_le_dat_vn)
+          ? ' title="' + number(row.ty_le_dat_vn * 100, 1) + '% diện tích ô là đất liền Việt Nam"' : '';
+        const displayExcess = excess === null ? '—' : excess < .1 ? '< 0,1%' : number(excess, 2) + '%';
+        return [
+          e(timeLabel(row.thoi_gian_canh_bao, true)),
+          e(satelliteTime(row.gio_quet_utc)),
+          '<b' + land + '>' + e(place) + '</b>' + (secondary.length ? '<br><small class="muted">' +
+            e(secondary.join(' · ')) + '</small>' : ''),
+          e(number(row.co_tb, 5) + ' / ' + number(row.nguong, 5)),
+          e(displayExcess),
+        ];
+      });
+    const alertHeaders = ['Giờ ghi cảnh báo', 'Giờ quét vệ tinh', 'Tỉnh / vùng', 'Cột CO / P95', 'Mức vượt'];
+    const check = data.cross_check;
+    const liveStatus = '<span id="stream-status" class="badge ' + (replay || active ? 'done' : '') + '">' + text + '</span>';
+    const moreAlertsOpen = host.querySelector('#more-stream-alerts')?.open;
+    const focusFilter = document.activeElement?.id === 'min-stream-excess';
+    host.dataset.updated = now || '';
+    host.dataset.latestAlert = data.alerts[0]?.thoi_gian_canh_bao || '';
+    host.innerHTML = '<div class="kpi-grid three">' +
+      kpi('Độ trễ TB', number(latency, 2), state.p95_seconds != null ? 'giây · P95 ' + number(state.p95_seconds, 2)
+        : latency == null ? 'Chờ số đo' : 'giây', 'calendar') +
+      kpi('Thông lượng xử lý lô', number(throughput, 0), 'bản ghi/giây xử lý', 'trend') +
+      kpi('Cảnh báo của lô gần nhất', number(state.batch_alerts), state.batch != null ? 'Lô ' + state.batch : 'Chờ số đo', 'stream') +
+      '</div><p class="stream-config muted small">Cấu hình demo · trigger 10 s · producer gửi 1.000 bản ghi/s</p><section class="card">' +
+      cardHead('Cảnh báo gần nhất', now ? 'Lô cập nhật ' + timeLabel(now, true) : '',
+        liveStatus + '<button type="button" class="button" id="refresh-stream">' + icon('reset', 15) + ' Làm mới</button>') +
+      '<label class="toggle"><input type="checkbox" id="min-stream-excess"' + (minimumOnly ? ' checked' : '') +
+      '> Chỉ hiện vượt ≥ 1%</label>' +
+      (alertRows.length ? '<div id="stream-alerts" class="stream-alert-table">' + table(alertHeaders, alertRows.slice(0, 8)) + '</div>' :
+        empty(data.alerts.length && minimumOnly ? 'Chưa có cảnh báo vượt từ 1%' : 'Chưa ghi nhận cảnh báo')) +
+      (alertRows.length > 8 ? '<details id="more-stream-alerts" class="disclosure"' + (moreAlertsOpen ? ' open' : '') +
+        '><summary>Xem thêm cảnh báo</summary><div class="stream-alert-table">' +
+        table(alertHeaders, alertRows.slice(8)) + '</div></details>' : '') +
+      '<p class="card-foot">Hai cột giờ đều theo giờ Việt Nam. Chỉ hiện ô có ít nhất 50% đất liền Việt Nam. Cột CO tính theo mol/m². Tự làm mới mỗi 10 giây.</p></section>' +
+      (check ? '<section id="stream-cross-check" class="card spacer">' + cardHead('Kiểm chéo với batch', 'Ô trong Việt Nam · phát lại tháng 03/2025') +
+        '<div class="result-item"><span>Khớp theo batch</span><strong>' + number(check.batch_match_pct, 2) + '% · ' +
+        number(check.chung) + '/' + number(check.canh_bao_batch) + '</strong></div>' +
+        '<div class="result-item"><span>Khớp theo stream</span><strong>' + number(check.stream_match_pct, 2) + '% · ' +
+        number(check.chung) + '/' + number(check.canh_bao_stream) + '</strong></div>' +
+        '<p class="card-foot">Một quỹ đạo có thể nằm trong hai lô, khiến một phần của ô vượt ngưỡng.</p></section>' : '') +
+      (data.batches.length ? '<section class="card spacer">' + cardHead('Độ trễ theo lô', 'Các lô xử lý gần nhất · giây') +
+        '<div id="stream-chart"></div></section>' : '') +
+      (delay5 == null || delay30 == null ? '' : '<section class="card spacer">' + cardHead('Đối chứng phát lại', 'Độ trễ trung bình trong hệ thống',
+        '<a class="button" href="#he-thong?stage=06&experiment=stream&metric=do_tre_tb">Xem số đo</a>') +
+        '<div class="result-item"><span>Chu kỳ 5 giây / 30 giây</span><strong>' + number(delay5, 1) +
+        ' / ' + number(delay30, 1) + ' giây</strong></div>' +
+        (fastest == null ? '' : '<div class="result-item"><span>Tốc độ gửi cao nhất của producer</span><strong>' +
+          number(fastest) + ' bản ghi/giây</strong></div>') + '</section>');
+    if (data.batches.length) lineChart(host.querySelector('#stream-chart'),
+      data.batches.map(batch => timeLabel(batch.thoi_diem, true).split(' ')[0]), [
+        {name: 'Trung bình', values: data.batches.map(batch => batch.do_tre_tb_s)},
+        {name: 'P95', values: data.batches.map(batch => batch.do_tre_p95_s)},
+      ], {dateFormat: value => value, title: 'Độ trễ theo lô', digits: 2, breakBefore: i => newBatchRun(data.batches, i)});
+    host.querySelector('#refresh-stream').addEventListener('click', update);
+    const filter = host.querySelector('#min-stream-excess');
+    filter.addEventListener('change', () => {
+      minimumOnly = filter.checked;
+      renderStream(data);
+    });
+    if (focusFilter) filter.focus({preventScroll: true});
+  }
 
   async function update() {
     if (pending) return;
@@ -478,73 +597,7 @@ export async function stream(main, query, signal) {
     try {
       const data = await get('analysis/stream', signal);
       if (signal.aborted) return;
-      const state = data.state || {};
-      const status = String(state.status || state.trang_thai || '').toLowerCase();
-      const now = state.updated_at || state.cap_nhat;
-      const running = ['running', 'live', 'active', 'dang_chay', 'đang chạy'].includes(status);
-      const replay = ['replay', 'phat_lai', 'phát lại'].includes(status) || (running && state.mode === 'replay');
-      const active = running && !replay;
-      const text = replay ? 'Đang nhận lô phát lại' : active ? 'Đang nhận dữ liệu gần thực' : 'Demo streaming đang tắt';
-      const latency = state.latency_seconds ?? state.do_tre_giay;
-      const throughput = state.rows_per_second ?? state.throughput;
-      const delay5 = metricValue(data.metrics, 'stream', 'do_tre_tb', 'trigger_5s');
-      const delay30 = metricValue(data.metrics, 'stream', 'do_tre_tb', 'trigger_30s');
-      const fastest = data.metrics.find(row => row.thi_nghiem === 'stream' &&
-        row.chi_so === 'producer_ban_ghi_moi_giay' && row.phuong_an === 'toi_da_5s')?.gia_tri;
-      const alertRows = data.alerts.map(row => {
-        const region = row.vung_trong_tam || row.vung;
-        const place = row.tinh || region || '—';
-        const secondary = [region && region !== place ? region : '',
-          row.o_lat != null && row.o_lon != null ? 'Ô ' + row.o_lat + ' / ' + row.o_lon : ''].filter(Boolean);
-        const land = Number.isFinite(row.ty_le_dat_vn)
-          ? ' title="' + number(row.ty_le_dat_vn * 100, 1) + '% diện tích ô là đất liền Việt Nam"' : '';
-        return [
-          e(timeLabel(row.thoi_gian_canh_bao, true)),
-          '<b' + land + '>' + e(place) + '</b>' + (secondary.length ? '<br><small class="muted">' +
-            e(secondary.join(' · ')) + '</small>' : ''),
-          e(number(row.co_tb, 5) + ' / ' + number(row.nguong, 5)),
-          e(row.vuot_pct == null ? '—' : number(row.vuot_pct, 1) + '%'),
-        ];
-      });
-      const alertHeaders = ['Giờ ghi cảnh báo', 'Tỉnh / vùng', 'Cột CO / P95', 'Mức vượt'];
-      const check = data.cross_check;
-      const liveStatus = '<span id="stream-status" class="badge ' + (replay || active ? 'done' : '') + '">' + text + '</span>';
-      const moreAlertsOpen = host.querySelector('#more-stream-alerts')?.open;
-      host.dataset.updated = now || '';
-      host.dataset.latestAlert = data.alerts[0]?.thoi_gian_canh_bao || '';
-      host.innerHTML = '<div class="kpi-grid three">' +
-        kpi('Độ trễ TB', number(latency, 2), state.p95_seconds != null ? 'giây · P95 ' + number(state.p95_seconds, 2)
-          : latency == null ? 'Chờ số đo' : 'giây', 'calendar') +
-        kpi('Thông lượng xử lý lô', number(throughput, 0), 'bản ghi/giây xử lý', 'trend') +
-        kpi('Cảnh báo của lô gần nhất', number(state.batch_alerts), state.batch != null ? 'Lô ' + state.batch : 'Chờ số đo', 'stream') +
-        '</div><section class="card">' + cardHead('Cảnh báo gần nhất', now ? 'Lô cập nhật ' + timeLabel(now, true) : '',
-          liveStatus + '<button type="button" class="button" id="refresh-stream">' + icon('reset', 15) + ' Làm mới</button>') +
-        (alertRows.length ? '<div id="stream-alerts" class="stream-alert-table">' + table(alertHeaders, alertRows.slice(0, 8)) + '</div>' :
-          empty('Chưa ghi nhận cảnh báo')) +
-        (alertRows.length > 8 ? '<details id="more-stream-alerts" class="disclosure"' + (moreAlertsOpen ? ' open' : '') +
-          '><summary>Xem thêm cảnh báo</summary><div class="stream-alert-table">' +
-          table(alertHeaders, alertRows.slice(8)) + '</div></details>' : '') +
-        '<p class="card-foot">Chỉ hiện ô có ít nhất 50% đất liền Việt Nam. Cột CO tính theo mol/m². Tự làm mới mỗi 10 giây.</p></section>' +
-        (check ? '<section id="stream-cross-check" class="card spacer">' + cardHead('Kiểm chéo với batch', 'Ô trong Việt Nam · phát lại tháng 03/2025') +
-          '<div class="result-item"><span>Khớp theo batch</span><strong>' + number(check.batch_match_pct, 2) + '% · ' +
-          number(check.chung) + '/' + number(check.canh_bao_batch) + '</strong></div>' +
-          '<div class="result-item"><span>Khớp theo stream</span><strong>' + number(check.stream_match_pct, 2) + '% · ' +
-          number(check.chung) + '/' + number(check.canh_bao_stream) + '</strong></div>' +
-          '<p class="card-foot">Một quỹ đạo có thể nằm trong hai lô, khiến một phần của ô vượt ngưỡng.</p></section>' : '') +
-        (data.batches.length ? '<section class="card spacer">' + cardHead('Độ trễ theo lô', 'Các lô xử lý gần nhất · giây') +
-          '<div id="stream-chart"></div></section>' : '') +
-        (delay5 == null || delay30 == null ? '' : '<section class="card spacer">' + cardHead('Đối chứng phát lại', 'Độ trễ trung bình trong hệ thống',
-          '<a class="button" href="#he-thong?stage=06&experiment=stream&metric=do_tre_tb">Xem số đo</a>') +
-          '<div class="result-item"><span>Chu kỳ 5 giây / 30 giây</span><strong>' + number(delay5, 1) +
-          ' / ' + number(delay30, 1) + ' giây</strong></div>' +
-          (fastest == null ? '' : '<div class="result-item"><span>Tốc độ gửi cao nhất của producer</span><strong>' +
-            number(fastest) + ' bản ghi/giây</strong></div>') + '</section>');
-      if (data.batches.length) lineChart(host.querySelector('#stream-chart'),
-        data.batches.map(batch => timeLabel(batch.thoi_diem, true).split(' ')[0]), [
-          {name: 'Trung bình', values: data.batches.map(batch => batch.do_tre_tb_s)},
-          {name: 'P95', values: data.batches.map(batch => batch.do_tre_p95_s)},
-        ], {dateFormat: value => value, title: 'Độ trễ theo lô', digits: 2});
-      host.querySelector('#refresh-stream').addEventListener('click', update);
+      renderStream(data);
     } catch (error) {
       if (!signal.aborted) host.innerHTML = empty('Không đọc được tệp streaming', error.message, 'error');
     } finally {

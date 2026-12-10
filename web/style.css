@@ -136,6 +136,7 @@ a.kpi:hover { border-color: var(--accent-strong); }
 .result-badge { color: var(--accent); font-weight: 700; }
 #stream-body .card-head { flex-wrap: wrap; align-items: center; }
 #stream-body .card-head > div { margin-right: auto; }
+.stream-config { margin: -7px 0 15px; }
 .stage-id { font-variant-numeric: tabular-nums; color: var(--hint); }
 .stage-item .badge { font-size: .68rem; }
 .empty { min-height: 122px; border: 1px dashed var(--line); border-radius: 9px; background: var(--card-inset); display: grid; align-content: center; justify-items: center; text-align: center; gap: 6px; padding: 19px; color: var(--muted); font-size: .88rem; }
@@ -225,6 +226,13 @@ td:last-child { overflow-wrap: anywhere; }
 .journal-body p, .journal-body ul, .journal-body ol { margin-block: 0 10px; }
 .journal-body p, .journal-body li { font-size: .89rem; }
 .journal-body img { max-height: 580px; display: block; margin-block: 10px; border-radius: 6px; object-fit: contain; }
+.journal-image { display: block; width: fit-content; max-width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.journal-lightbox { color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; max-width: min(92vw, 1340px); max-height: 92dvh; }
+.journal-lightbox::backdrop { background: #000b; }
+.journal-lightbox form { display: flex; justify-content: end; margin-bottom: 9px; }
+.journal-lightbox figure { margin: 0; text-align: center; }
+.journal-lightbox img { display: block; margin-inline: auto; max-height: 76dvh; object-fit: contain; }
+.journal-lightbox figcaption { color: var(--muted); font-size: .85rem; margin-top: 6px; }
 .journal-body pre { overflow: auto; background: var(--card-inset); border: 1px solid var(--line); padding: 11px; border-radius: 7px; font-size: .78rem; }
 .journal-body code { font-family: Consolas,monospace; color: var(--accent); overflow-wrap: anywhere; }
 .journal-body .table-scroll { margin-bottom: 11px; }

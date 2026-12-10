@@ -265,9 +265,25 @@ export async function journal(main, query, signal) {
   main.innerHTML = heading('Nhật ký', 'Theo dõi lựa chọn, số đo và kết quả qua từng giai đoạn') +
     '<div class="layout journal-layout"><aside class="card">' + cardHead('Tài liệu dự án') +
     segment('Loại tài liệu', [['nhat-ky', 'Nhật ký'], ['quyet-dinh', 'Quyết định']], group) +
-    '<div class="journal-nav" id="journal-nav"></div></aside><article class="card" id="journal-document"></article></div>';
+    '<div class="journal-nav" id="journal-nav"></div></aside><article class="card" id="journal-document"></article></div>' +
+    '<dialog class="journal-lightbox" aria-label="Ảnh nhật ký"><form method="dialog"><button type="submit" class="button" autofocus>Đóng ảnh</button></form>' +
+    '<figure><img alt=""><figcaption></figcaption></figure></dialog>';
   const navigation = main.querySelector('#journal-nav');
   const documentHost = main.querySelector('#journal-document');
+  const lightbox = main.querySelector('.journal-lightbox');
+  documentHost.addEventListener('click', event => {
+    const preview = event.target.closest('.journal-image')?.querySelector('img');
+    if (!preview) return;
+    const enlarged = lightbox.querySelector('img');
+    enlarged.src = preview.currentSrc || preview.src;
+    enlarged.alt = preview.alt;
+    lightbox.querySelector('figcaption').textContent = preview.alt;
+    lightbox.showModal();
+  });
+  lightbox.addEventListener('click', event => {
+    if (event.target === lightbox) lightbox.close();
+  });
+  signal.addEventListener('abort', () => { if (lightbox.open) lightbox.close(); }, {once: true});
   function showNav() {
     const entries = docs.filter(doc => doc.group === group);
     navigation.innerHTML = entries.length ? entries.map(doc => '<button type="button" data-journal="' +

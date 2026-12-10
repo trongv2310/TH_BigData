@@ -65,6 +65,8 @@ def interactions(page, base):
 
     page.goto(base + "/#diem-chay")
     expect(page.locator("#fire-chart svg")).to_be_visible()
+    expect(page.get_by_text("Tương quan chuỗi ngày · còn mùa vụ")).to_be_visible()
+    expect(page.get_by_role("link", name="Kết luận chính GĐ05")).to_be_visible()
     page.locator("#fire-region").select_option("TP.HCM")
     page.get_by_role("button", name="2 ngày", exact=True).click()
     expect(page.get_by_role("button", name="2 ngày", exact=True)).to_have_attribute("aria-pressed", "true")
@@ -113,6 +115,15 @@ def interactions(page, base):
     page.goto(base + "/#nhat-ky?stage=04")
     expect(page.locator(".journal-body img").first).to_be_attached()
     expect(page.locator(".journal-body table").first).to_be_visible()
+    image_button = page.get_by_role("button", name="Phóng to ảnh", exact=False).first
+    expected_src = image_button.locator("img").get_attribute("src")
+    image_button.click()
+    lightbox = page.get_by_role("dialog", name="Ảnh nhật ký")
+    expect(lightbox).to_be_visible()
+    assert lightbox.locator("img").get_attribute("src").endswith(expected_src)
+    page.keyboard.press("Escape")
+    expect(lightbox).to_be_hidden()
+    expect(image_button).to_be_focused()
     page.get_by_role("button", name="Quyết định", exact=True).click()
     expect(page.locator(".journal-body h1")).to_contain_text("QD-app-01")
 
@@ -120,6 +131,9 @@ def interactions(page, base):
     expect(page.locator("#cluster-map canvas[data-ready=true]")).to_be_visible()
     expect(page.get_by_text("1,49 lần vào mùa khô so với mùa mưa", exact=True)).to_be_visible()
     expect(page.get_by_text("GBT giảm RMSE 1,3%", exact=True)).to_be_visible()
+    expect(page.get_by_text("Kết luận chính · r = 0,071", exact=True)).to_be_visible()
+    expect(page.get_by_role("row").filter(has_text="Mốc khí hậu ô–tháng").get_by_text("0,500")).to_be_visible()
+    expect(page.get_by_role("row").filter(has_text="GBT").get_by_text("0,00700")).to_be_visible()
     page.locator("#ml-region").select_option("Tây Bắc")
     page.locator("#ml-season").select_option("kho")
     expect(page.locator("#ml-correlation")).to_contain_text("0,219")
@@ -129,6 +143,57 @@ def interactions(page, base):
     expect(page.locator("#p95-list")).to_contain_text("ô vượt ngưỡng")
     page.get_by_text("Xem các ô vượt cao nhất", exact=True).click()
     expect(page.locator("#p95-list table")).to_be_visible()
+
+    stream_interactions(page, base)
+
+
+def stream_interactions(page, base):
+    state = {"state": {"status": "off"}, "metrics": [], "batches": [
+        {"batch": 1, "thoi_diem": "2026-12-11T05:16:00+0700", "do_tre_tb_s": 7, "do_tre_p95_s": 12},
+        {"batch": 2, "thoi_diem": "2026-12-11T05:16:10+0700", "do_tre_tb_s": 5, "do_tre_p95_s": 8},
+        {"batch": 3, "thoi_diem": "2026-12-11T05:23:00+0700", "do_tre_tb_s": 6, "do_tre_p95_s": 10},
+        {"batch": 4, "thoi_diem": "2026-12-11T05:23:10+0700", "do_tre_tb_s": 5, "do_tre_p95_s": 9},
+    ], "alerts": [
+        {"thoi_gian_canh_bao": "2026-12-11T05:23:00+0700", "gio_quet_utc": "2025-03-03T06:57:11",
+         "tinh": "Đắk Nông", "co_tb": 0.04777, "nguong": 0.04777, "vuot_pct": 0},
+        {"thoi_gian_canh_bao": "2026-12-11T05:23:00+0700", "gio_quet_utc": "2025-03-03T06:57:12",
+         "tinh": "Kon Tum", "co_tb": 0.06, "nguong": 0.05, "vuot_pct": 20},
+    ]}
+    pattern = "**/api/analysis/stream"
+    page.route(pattern, lambda route: route.fulfill(json=state))
+    try:
+        page.goto(base + "/#streaming")
+        filter_toggle = page.get_by_role("checkbox", name="Chỉ hiện vượt ≥ 1%")
+        expect(filter_toggle).to_be_checked()
+        expect(page.locator("#stream-alerts tbody tr")).to_have_count(1)
+        filter_toggle.uncheck()
+        expect(page.get_by_text("< 0,1%", exact=True)).to_be_visible()
+        expect(page.get_by_text("13:57:11 03/03/2025", exact=True)).to_be_visible()
+        page.locator("#refresh-stream").click()
+        expect(filter_toggle).not_to_be_checked()
+        expect(page.locator("#stream-alerts tbody tr")).to_have_count(2)
+        paths = page.locator("#stream-chart svg path[vector-effect]").evaluate_all(
+            "(paths) => paths.map(path => path.getAttribute('d'))")
+        assert len(paths) == 2 and all(path.count("M") == 2 for path in paths), paths
+    finally:
+        page.unroute(pattern)
+
+
+def theme_interactions(browser, base):
+    page = browser.new_page(color_scheme="light")
+    try:
+        page.goto(base)
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        assert page.evaluate("localStorage.length") == 0
+        page.emulate_media(color_scheme="dark")
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        assert page.evaluate("localStorage.length") == 0
+        page.locator("#theme").click()
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        assert page.evaluate("localStorage.getItem('co-theme-choice')") == "light"
+    finally:
+        page.close()
 
 
 def verify_live_stream(page):
@@ -151,7 +216,7 @@ def verify_live_stream(page):
     print(f"Streaming tự cập nhật lô {host.get_attribute('data-updated')} và cảnh báo {host.get_attribute('data-latest-alert')}.")
 
 
-def run(base, selected_pages, live_stream=False):
+def run(base, selected_pages, live_stream=False, suffix=""):
     output = ROOT / "docs" / "screenshots"
     output.mkdir(parents=True, exist_ok=True)
     screenshots = []
@@ -159,6 +224,8 @@ def run(base, selected_pages, live_stream=False):
     failures = []
     with sync_playwright() as p:
         browser = launch(p)
+        if not live_stream:
+            theme_interactions(browser, base)
         for size, viewport in (("desktop", {"width": 1440, "height": 1000}),
                                ("mobile", {"width": 390, "height": 844})):
             page = browser.new_page(viewport=viewport, device_scale_factor=1, is_mobile=size == "mobile",
@@ -214,8 +281,17 @@ def run(base, selected_pages, live_stream=False):
                     if route == "nhat-ky":
                         page.locator(".journal-body img").evaluate_all(
                             "(images) => Promise.all(images.map(img => { img.loading = 'eager'; return img.decode(); }))")
-                    path = output / f"app-{route}-{theme}-{size}.png"
-                    page.screenshot(path=path, full_page=True, animations="disabled")
+                    lightbox_capture = bool(suffix) and route == "nhat-ky"
+                    if lightbox_capture:
+                        page.get_by_role("button", name="Phóng to ảnh", exact=False).first.click()
+                        page.locator(".journal-lightbox img").evaluate("image => image.decode()")
+                    if suffix and not live_stream and route == "streaming" and size == "mobile" and theme == "light":
+                        page.get_by_role("checkbox", name="Chỉ hiện vượt ≥ 1%").uncheck()
+                        page.evaluate("window.scrollTo(0, 0)")
+                    path = output / f"app-{route}-{theme}-{size}{suffix}.png"
+                    page.screenshot(path=path, full_page=not lightbox_capture, animations="disabled")
+                    if lightbox_capture:
+                        page.keyboard.press("Escape")
                     screenshots.append(path)
                 expect(page.locator("html")).to_have_attribute("data-theme", theme)
             if size == "desktop" and set(selected_pages) != {"streaming"}:
@@ -233,5 +309,6 @@ if __name__ == "__main__":
     parser.add_argument("--url", default="http://127.0.0.1:8765")
     parser.add_argument("--pages", nargs="+", choices=PAGES, default=list(PAGES))
     parser.add_argument("--live-stream", action="store_true", help="Kiểm tra cảnh báo tự cập nhật khi demo đang phát lại.")
+    parser.add_argument("--qa", action="store_true", help="Ghi ảnh kiểm tra QA riêng với hậu tố -qa.")
     options = parser.parse_args()
-    run(options.url.rstrip("/"), options.pages, options.live_stream)
+    run(options.url.rstrip("/"), options.pages, options.live_stream, "-qa" if options.qa else "")

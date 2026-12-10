@@ -104,7 +104,9 @@ function inline(text, group) {
     const [, image, label, href] = match;
     if (image) {
       const path = /^(?:\.\.\/)?(hinh|screenshots)\/([^/]+)$/.exec(href);
-      if (path && safeImage.test(path[2])) return '<img loading="lazy" alt="' + e(label) + '" src="/media/' + path[1] + '/' + encodeURIComponent(path[2]) + '">';
+      if (path && safeImage.test(path[2])) return '<button type="button" class="journal-image" aria-label="' +
+        e(label ? 'Phóng to ảnh · ' + label : 'Phóng to ảnh') + '"><img loading="lazy" alt="' + e(label) +
+        '" src="/media/' + path[1] + '/' + encodeURIComponent(path[2]) + '"></button>';
       return e(label);
     }
     const destination = link(href, group);

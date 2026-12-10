@@ -19,21 +19,31 @@ const sidebar = document.querySelector('#sidebar');
 const shade = document.querySelector('#shade');
 const nav = document.querySelector('#nav');
 const mobile = window.matchMedia('(max-width: 720px)');
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+const themeKey = 'co-theme-choice';
+let themeChoice = localStorage.getItem(themeKey);
 
 nav.innerHTML = pages.map(([route, label, symbol, , group]) => (group ? '<p class="nav-group">' + group + '</p>' : '') +
   '<a class="nav-link" href="#' + route + '">' + icon(symbol, 17) + '<span>' + label + '</span></a>').join('');
 
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  localStorage.setItem('co-theme', theme);
   const next = theme === 'dark' ? 'sáng' : 'tối';
   themeButton.title = 'Chuyển sang giao diện ' + next;
   themeButton.setAttribute('aria-label', themeButton.title);
   themeButton.innerHTML = icon(theme === 'dark' ? 'sun' : 'moon', 17);
   window.dispatchEvent(new Event('co-theme'));
 }
-setTheme(localStorage.getItem('co-theme') === 'light' ? 'light' : 'dark');
-themeButton.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+if (themeChoice !== 'dark' && themeChoice !== 'light') themeChoice = null;
+setTheme(themeChoice || (systemTheme.matches ? 'dark' : 'light'));
+systemTheme.addEventListener('change', event => {
+  if (!themeChoice) setTheme(event.matches ? 'dark' : 'light');
+});
+themeButton.addEventListener('click', () => {
+  themeChoice = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem(themeKey, themeChoice);
+  setTheme(themeChoice);
+});
 
 function menu(open) {
   open = open && mobile.matches;

@@ -54,7 +54,7 @@ export function lineChart(node, dates, series, options = {}) {
     let connected = false;
     const path = line.values.map((value, i) => {
       if (!Number.isFinite(value)) { connected = false; return ''; }
-      const command = connected ? 'L' : 'M';
+      const command = connected && !options.breakBefore?.(i) ? 'L' : 'M';
       connected = true;
       return command + x(i).toFixed(2) + ' ' + y(value).toFixed(2);
     }).join(' ');

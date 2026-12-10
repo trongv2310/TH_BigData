@@ -2,8 +2,8 @@ export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char 
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[char]));
 
-export const number = (value, digits = 0) => value === null || value === undefined || value === ''
-  ? '—' : new Intl.NumberFormat('vi-VN', {maximumFractionDigits: digits}).format(value);
+export const number = (value, digits = 0, minimumDigits = 0) => value === null || value === undefined || value === ''
+  ? '—' : new Intl.NumberFormat('vi-VN', {maximumFractionDigits: digits, minimumFractionDigits: minimumDigits}).format(value);
 
 export function dateLabel(date) {
   if (!date) return '—';
