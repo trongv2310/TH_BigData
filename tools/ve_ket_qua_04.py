@@ -67,10 +67,10 @@ def ve_bien(ax, gj):
 def ban_do(o_mua):
     gj = json.loads((GOC / "data" / "raw" / "ranh_gioi" / "gadm41_VNM_0.json").read_text(encoding="utf-8"))
     vmin, vmax = np.nanpercentile(o_mua["co_tb"], [2, 98])
-    fig, axs = plt.subplots(1, 2, figsize=(11, 7.6), dpi=150)
+    fig, axs = plt.subplots(1, 2, figsize=(11, 6.6), dpi=150)
     fig.patch.set_facecolor(NEN)
     for ax, (mua, ten) in zip(axs, (("kho", "Mùa khô (tháng 1–4)"), ("mua", "Mùa mưa (tháng 6–10)"))):
-        d = o_mua[o_mua["mua"] == mua]
+        d = o_mua[(o_mua["mua"] == mua) & (o_mua["o_lat"] < 152) & (o_mua["o_lon"] < 74)]   # bỏ hàng ô ở đúng mép khung (lon = 109,5)
         luoi = np.full((152, 74), np.nan)
         luoi[d["o_lat"].astype(int), d["o_lon"].astype(int)] = d["co_tb"]
         x = 102.1 + np.arange(75) * 0.1
@@ -112,7 +112,8 @@ def main():
     ax.plot(dp["ngay"], dp["so_o_dat_vn"].rolling(30, center=True, min_periods=10).mean(), color="#2a78d6", lw=2.2,
             label="trung bình trượt 30 ngày")
     ax.axhline(2787, color=MO, lw=0.8, ls="--")
-    ax.text(dp["ngay"].iloc[5], 2787 * 1.02, "2.787 ô đất liền VN (≥ 50% diện tích)", fontsize=7.5, color=MO)
+    ax.text(dp["ngay"].iloc[-1], 2787 * 0.985, "tối đa 2.787 ô đất liền VN (≥ 50% diện tích)", fontsize=7.5, color=MO,
+            ha="right", va="top")
     ax.set_ylabel("Số ô có dữ liệu")
     ax.legend(frameon=False, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, fontsize=8.5, labelcolor=PHU)
     ax.set_title("Độ phủ: số ô đất liền VN có CO dùng được mỗi ngày", loc="left", fontsize=11.5, pad=30)
