@@ -99,11 +99,16 @@ def interactions(page, base):
         ("Phân vùng & AQE", "200 phân vùng · tắt AQE", "719,8 giây"),
         ("Số executor", "YARN · 2 executor", "56,9 giây"),
         ("Kafka & Spark", "Chu kỳ 30 giây", "14.941 bản ghi/giây"),
+        ("Chạy lại pipeline", "Đưa NetCDF lên HDFS", "28,2 phút"),
     ]:
         page.get_by_role("button", name=button, exact=True).click()
         expect(page.locator("#metric-grid")).to_contain_text(option)
         page.get_by_text("Đối chiếu thí nghiệm", exact=True).click()
         expect(page.locator("#metric-context")).to_contain_text(takeaway)
+    page.get_by_text("Xem hình thời gian theo bước", exact=True).click()
+    image = page.get_by_role("img", name="Biểu đồ thời gian từng bước khi chạy lại pipeline")
+    expect(image).to_be_visible()
+    image.evaluate("(img) => img.decode()")
 
     page.goto(base + "/#nhat-ky?stage=04")
     expect(page.locator(".journal-body img").first).to_be_attached()
@@ -139,6 +144,8 @@ def verify_live_stream(page):
     )
     expect(page.locator("#stream-alerts table")).to_be_visible()
     expect(page.locator("#stream-chart svg")).to_be_visible()
+    expect(page.locator("#stream-cross-check")).to_contain_text("99,65%")
+    expect(page.locator("#stream-alerts")).to_contain_text("Tỉnh / vùng")
     expect(host.locator(".kpi-value").nth(0)).not_to_have_text("—")
     expect(host.locator(".kpi-value").nth(1)).not_to_have_text("—")
     print(f"Streaming tự cập nhật lô {host.get_attribute('data-updated')} và cảnh báo {host.get_attribute('data-latest-alert')}.")

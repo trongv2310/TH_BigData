@@ -136,12 +136,23 @@ class ExportApi(unittest.TestCase):
         (stream / "so_do_stream.jsonl").write_text(
             json.dumps({"thoi_diem": now, "phuong_an": "demo", "giay_xu_ly": 10, "so_ban_ghi": 45,
                         "do_tre_tb_s": 4, "do_tre_p95_s": 6}) + "\n", encoding="utf-8")
-        (stream / "canh_bao.jsonl").write_text('{"co_tb":0.05}\n{"co_tb"', encoding="utf-8")
+        (stream / "canh_bao.jsonl").write_text(
+            '{"co_tb":0.08,"trong_vn":false}\n{"co_tb":0.09}\n'
+            '{"co_tb":0.05,"trong_vn":true,"tinh":"Đắk Nông"}\n'
+            '{"co_tb":0.07,"trong_vn":true,"thoi_gian_canh_bao":"2999-01-01T00:00:00+00:00"}\n{"co_tb"', encoding="utf-8")
+        (stream / "cu").mkdir()
+        (stream / "cu" / "canh_bao_truoc_mat_na_vn.jsonl").write_text(
+            '{"co_tb":0.99,"trong_vn":true}\n', encoding="utf-8")
+        (stream / "kiem_cheo_ngay.json").write_text(
+            '[{"chung":1708,"canh_bao_batch":1708,"canh_bao_stream":1714},'
+            '{"chung":1,"canh_bao_batch":1,"canh_bao_stream":1}]', encoding="utf-8")
         data = self.client.get("/api/analysis/stream").json()
         self.assertEqual(data["state"]["status"], "replay")
         self.assertEqual(data["state"]["rows_per_second"], 4.5)
         self.assertEqual(data["state"]["p95_seconds"], 6)
-        self.assertEqual(data["alerts"], [{"co_tb": 0.05}])
+        self.assertEqual(data["alerts"], [{"co_tb": 0.05, "trong_vn": True, "tinh": "Đắk Nông"}])
+        self.assertEqual(data["cross_check"]["batch_match_pct"], 100)
+        self.assertEqual(round(data["cross_check"]["stream_match_pct"], 2), 99.65)
 
     def test_threshold_is_calendar_month_and_not_rounded_before_comparison(self):
         pq.write_table(pa.table({"ngay": ["2025-12-31", "2025-12-31"], "o_lat": [1, 2],

@@ -351,13 +351,28 @@ class Sources:
     def analysis(self, topic):
         if topic == "stream":
             state = self.find_export("stream/trang_thai.json", "stream/status.json", "streaming.json", "stream_status.json")
-            alerts = self.find_export("stream/canh_bao.jsonl", "canh_bao.jsonl", "alerts.jsonl")
-            batches = self.find_export("stream/so_do_stream.jsonl", "so_do_stream.jsonl")
+            alerts = self.find_export("stream/canh_bao.jsonl")
+            batches = self.find_export("stream/so_do_stream.jsonl")
+            recent_alerts = [row for row in reversed(read_tail(alerts, 50)) if row.get("trong_vn") is True]
             recent = read_tail(batches, 40)
             latest = recent[-1] if recent else {}
+            stamp = latest.get("thoi_diem")
+            if stamp:
+                # Consumer nối cảnh báo trước số đo. Chờ số đo cùng lô để các thẻ và bảng đồng bộ.
+                recent_alerts = [row for row in recent_alerts if row.get("thoi_gian_canh_bao", stamp) <= stamp]
+            comparison = self.find_export("stream/kiem_cheo_ngay.json")
+            check = None
+            if comparison:
+                daily = json.loads(comparison.read_text(encoding="utf-8-sig"))
+                counts = {key: sum(row[key] for row in daily)
+                          for key in ("chung", "canh_bao_batch", "canh_bao_stream")}
+                check = {**counts, "days": len(daily),
+                         "batch_match_pct": 100 * counts["chung"] / counts["canh_bao_batch"]
+                         if counts["canh_bao_batch"] else None,
+                         "stream_match_pct": 100 * counts["chung"] / counts["canh_bao_stream"]
+                         if counts["canh_bao_stream"] else None}
             streaming = clean(json.loads(state.read_text(encoding="utf-8-sig"))) if state else {}
             if not streaming and latest:
-                stamp = latest.get("thoi_diem")
                 seen = datetime.fromisoformat(stamp) if stamp else None
                 is_demo = latest.get("phuong_an") == "demo"
                 fresh = seen and seen.tzinfo and 0 <= (datetime.now(timezone.utc) - seen).total_seconds() <= 45
@@ -368,7 +383,8 @@ class Sources:
                 seconds = latest.get("giay_xu_ly")
                 if seconds and latest.get("so_ban_ghi") is not None:
                     streaming["rows_per_second"] = latest["so_ban_ghi"] / seconds
-            return {"state": streaming, "alerts": list(reversed(read_tail(alerts, 50))), "batches": recent,
+            return {"state": streaming, "alerts": recent_alerts,
+                    "batches": recent, "cross_check": check,
                     "metrics": [row for row in self.numbers() if row["giai_doan"] == "06"][:100]}
         if topic == "fire":
             return {"lag": self.first_summary("tuong_quan_tre", "tuong_quan", "co_diem_chay_tre", "fire_lag"),
@@ -444,9 +460,12 @@ class Sources:
         rows = self.numbers()
         for row in rows:
             group[row["giai_doan"]][row["thi_nghiem"]][row["chi_so"]] += 1
+        rerun = next((row["gia_tri"] for row in rows if row["giai_doan"] == "06"
+                      and row["thi_nghiem"] == "chay_lai_toan_bo" and row["chi_so"] == "thoi_gian_tong"), None)
         return {"count": len(rows), "groups": group, "evidence": EVIDENCE, "stages": STAGES,
                 "metric_terms": METRIC_TERMS, "option_terms": OPTION_TERMS,
-                "flow": self.data_flow(rows)}
+                "flow": self.data_flow(rows), "rerun_seconds": rerun,
+                "rerun_figure": self.figure("06-chay-lai-toan-bo.png") if rerun is not None else None}
 
     def data_flow(self, metrics):
         def metric(stage, names, experiment=None, option=None, dataset=None):
@@ -498,9 +517,10 @@ class Sources:
                     and (not metric or row["chi_so"] == metric)
                     and (not search or search in self.metric_search_text(row))]
         groups = []
+        ordered_rerun = experiment == "chay_lai_toan_bo"
         if view == "summary" or (experiment and metric):
             buckets = defaultdict(list)
-            for row in filtered:
+            for row in reversed(filtered) if ordered_rerun else filtered:
                 buckets[tuple(row[key] for key in METRIC_GROUP_FIELDS)].append(row["gia_tri"])
             for key, values in buckets.items():
                 numeric_values = [value for value in values
@@ -513,10 +533,12 @@ class Sources:
         chart = [group for group in groups if group["mean"] is not None] if experiment and metric else []
         if len(chart) > 25 or len({group["don_vi"] for group in chart}) > 1:
             chart = []
+        if not ordered_rerun:
+            chart.sort(key=lambda row: (row["nhan"], row["phuong_an"]))
         chart = [
             {**row, "name": " · ".join(filter(None, (row["nhan"], row["phuong_an"]))) or "Kết quả",
              "unit": row["don_vi"], "value": row["mean"], "n": row["count"]}
-            for row in sorted(chart, key=lambda row: (row["nhan"], row["phuong_an"]))
+            for row in chart
         ]
         result = groups if view == "summary" else filtered
         return {"rows": result[(page - 1) * size:page * size], "total": len(result),

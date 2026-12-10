@@ -277,6 +277,9 @@ td:last-child { overflow-wrap: anywhere; }
   .flow-list li:nth-child(2)::after { content: none; }
   #metric-grid :is(td, th), #raw-grid :is(td, th) { padding-inline: 7px; }
   #metric-grid table, #raw-grid table { font-size: .8rem; }
+  .stream-alert-table table { font-size: .8rem; }
+  .stream-alert-table :is(th, td) { padding-inline: 7px; }
+  .stream-alert-table th { white-space: normal; }
   .chart-label { font-size: 17px; }
   .page-head p { font-size: .86rem; }
 }

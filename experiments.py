@@ -41,6 +41,8 @@ EVIDENCE = {
     "hoi_quy": ["Hồi quy ước lượng cột CO", "Mốc khí hậu ô–tháng, hồi quy tuyến tính, GBT", "GBT giảm RMSE ít nhất 10% so với mốc khí hậu.", "RMSE 0,00709 → 0,00700 mol/m², giảm 1,3%.", "Không"],
     "nguong": ["Ngưỡng P95 ô–tháng", "So ô–ngày vượt ngưỡng với ô trong ngưỡng", "Tỷ lệ có cháy gần ở ô vượt ngưỡng cao gấp ít nhất 1,5 lần.", "48,1% so với 43,1%, tương đương 1,12 lần.", "Không"],
     "stream": ["Phát lại qua Kafka và Spark", "Chu kỳ 5 giây, 30 giây và 5 giây với producer gửi tối đa", "Đủ bản ghi, thông lượng ≥ 5.000 bản ghi/giây. Độ trễ 5–15 giây (chu kỳ 5 giây) và 20–45 giây (chu kỳ 30 giây).", "Đủ 389.396 bản ghi mỗi lần. Độ trễ trung bình 5,3 / 21,0 giây ở hai chu kỳ. Producer đạt 14.941 bản ghi/giây ở mức tối đa.", "Đạt"],
-    "chay_lai_toan_bo": ["Kiểm tra lại toàn bộ pipeline", "Đo từng bước từ khởi động cụm đến xuất dữ liệu", "", "", ""],
+    "chay_lai_toan_bo": ["Chạy lại toàn bộ pipeline", "Dùng dữ liệu thô đã tải. Đo từ khi bật cụm tới khi xuất và kiểm tra số dòng.", "Hoàn tất trong khoảng 25–30 phút và khớp số dòng của cả 8 phép kiểm.", "Hoàn tất trong 28,2 phút. Số dòng khớp cả 8 phép kiểm.", "Đạt"],
+    "kiem_cheo_stream": ["Kiểm chéo streaming với batch", "So cảnh báo theo quỹ đạo × ô trên cùng dữ liệu tháng 03/2025", "Ít nhất 95% cảnh báo trùng nhau.", "Khi áp mặt nạ ô đất liền Việt Nam, khớp 100% theo batch và 99,65% theo stream.", "Đạt"],
+    "kiem_tra_so_dong": ["Kiểm tra số dòng sau khi chạy lại", "Đếm bản ghi và điểm ảnh ở 8 phép kiểm", "Số dòng khớp lần chạy chuẩn.", "Khớp cả 8 phép kiểm.", "Đạt"],
 }
 

@@ -10,6 +10,7 @@ const priorities = [
   ['04', 'shuffle_partitions', 'thoi_gian_job', 'Phân vùng & AQE'],
   ['04', 'so_executor', 'thoi_gian_job', 'Số executor'],
   ['06', 'stream', 'do_tre_tb', 'Kafka & Spark'],
+  ['06', 'chay_lai_toan_bo', 'thoi_gian_buoc', 'Chạy lại pipeline'],
 ];
 const unitLabels = {'dong': 'dòng', 'file': 'tệp', 'diem anh': 'điểm ảnh', 'diem chay': 'điểm cháy',
   'ngay': 'ngày', 'o': 'ô', 'mol/m2': 'mol/m²', 'ban ghi': 'bản ghi', 'ban ghi/s': 'bản ghi/s',
@@ -82,6 +83,11 @@ export async function metrics(main, query, signal) {
     '<span class="time-chip">' + icon('stack', 15) + ' ' + number(data.count) + ' số đo</span>') +
     '<div class="stack"><section class="card">' + cardHead('5V của dữ liệu') + fiveV(project.kpi) + '</section>' +
     '<section class="card">' + cardHead('Dòng chảy dữ liệu') + dataFlow(data.flow) + '</section>' +
+    (Number.isFinite(data.rerun_seconds) ? '<section class="card">' + cardHead('Chạy lại pipeline', 'Từ khởi động cụm đến kiểm tra số dòng',
+      '<a class="button" href="#he-thong?stage=06&experiment=chay_lai_toan_bo&metric=thoi_gian_buoc">Thời gian từng bước</a>') +
+      '<p class="result-badge">' + number(data.rerun_seconds / 60, 1) + ' phút</p>' +
+      (data.rerun_figure ? '<details class="disclosure"><summary>Xem hình thời gian theo bước</summary><div><img class="img-frame" loading="lazy" src="' +
+        e(data.rerun_figure) + '" alt="Biểu đồ thời gian từng bước khi chạy lại pipeline"></div></details>' : '') + '</section>' : '') +
     '<section class="card">' + cardHead('Thí nghiệm và số đo', '', '<a class="button" href="#nhat-ky">Mở nhật ký</a>') +
     '<div class="tile-list" id="shortcuts">' + priorities.map(([stage, experiment, metric, title]) =>
       '<button type="button" class="button" data-test="' + stage + '/' + experiment + '/' + metric + '">' + title + '</button>').join('') +
@@ -145,7 +151,8 @@ export async function metrics(main, query, signal) {
     chart.innerHTML = rows.length > 1 ? '<details class="disclosure"><summary>Biểu đồ so sánh</summary><div>' +
       '<p class="series-legend">' + term(metricTerms, selected) + '</p>' +
       bars(rows.map(row => ({
-        name: [glossary(optionTerms, row.phuong_an)[0], row.nhan && (optionTerms[row.nhan]?.[0] || row.nhan)].filter(Boolean).join(' · '),
+        name: [row.phuong_an && glossary(optionTerms, row.phuong_an)[0],
+          row.nhan && (optionTerms[row.nhan]?.[0] || row.nhan)].filter(Boolean).join(' · '),
         unit: unitLabels[row.don_vi] || row.don_vi, value: row.mean,
         note: 'Trung bình ' + row.count + ' lượt đo',
       })), 4) + '</div></details>' : '';

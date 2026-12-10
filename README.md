@@ -25,7 +25,11 @@ Mở [dashboard](http://127.0.0.1:8765). Dùng Ctrl+C để tắt máy chủ. Ap
 
 Màn CO & điểm cháy tính Pearson trên hai chuỗi ngày theo vùng từ GĐ04. Khi có kết quả GĐ05, bảng Spark xuất hiện bên dưới với phương pháp ô–ngày riêng. Màn ML nhận các file .parquet hoặc .csv theo tên của pipeline, ưu tiên data/app rồi đọc data/ket_qua/gd05 nếu có. P95 theo ngày cần bảng nguong_p95 và bảng o_ngay.
 
-Màn Gần thời gian thực đọc data/app/stream/canh_bao.jsonl và so_do_stream.jsonl. Dòng trạng thái ưu tiên stream/trang_thai.json nếu pipeline xuất. Nếu chỉ có số đo, một lô demo ghi trong vòng 45 giây được đánh dấu là vừa nhận dữ liệu phát lại. App giữ lịch sử khi demo tắt. Thông lượng xử lý tính bằng số bản ghi chia thời gian xử lý lô. Độ trễ và tốc độ gửi của thí nghiệm Kafka được trình bày riêng.
+Màn Gần thời gian thực đọc `data/app/stream/canh_bao.jsonl` và `so_do_stream.jsonl`. App hiện tỉnh hoặc vùng cho cảnh báo có `trong_vn: true`. Cảnh báo của sink hiện hành vẫn xem được khi demo tắt. Các tệp trong `stream/cu/` là dữ liệu đối chiếu của pipeline.
+
+Dòng trạng thái ưu tiên `stream/trang_thai.json` nếu pipeline xuất. Nếu chỉ có số đo, một lô demo ghi trong vòng 45 giây được đánh dấu là vừa nhận dữ liệu phát lại. Thông lượng xử lý tính bằng số bản ghi chia thời gian xử lý lô. Độ trễ và tốc độ gửi của thí nghiệm Kafka được trình bày riêng.
+
+Khối Kiểm chéo với batch cộng số cảnh báo chung và tổng mỗi bên từ `stream/kiem_cheo_ngay.json` rồi tính tỷ lệ theo từng bên.
 
 ## Kiểm tra
 

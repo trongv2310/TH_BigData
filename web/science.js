@@ -491,14 +491,23 @@ export async function stream(main, query, signal) {
       const delay30 = metricValue(data.metrics, 'stream', 'do_tre_tb', 'trigger_30s');
       const fastest = data.metrics.find(row => row.thi_nghiem === 'stream' &&
         row.chi_so === 'producer_ban_ghi_moi_giay' && row.phuong_an === 'toi_da_5s')?.gia_tri;
-      const alertRows = data.alerts.map(row => [
-        e(timeLabel(row.thoi_gian_canh_bao || row.thoi_diem || row.timestamp, true)),
-        e([row.vung === 'ngoai_vn' ? 'Ngoài Việt Nam' : row.vung,
-          row.o_lat != null && row.o_lon != null ? row.o_lat + ' / ' + row.o_lon : ''].filter(Boolean).join(' · ') || '—'),
-        e(number(row.co_tb ?? row.co, 5) + ' / ' + number(row.nguong ?? row.p95, 5)),
-        e(row.vuot_pct == null ? '—' : number(row.vuot_pct, 1) + '%'),
-      ]);
-      const alertHeaders = ['Giờ ghi cảnh báo', 'Vùng / ô', 'Cột CO / P95', 'Mức vượt'];
+      const alertRows = data.alerts.map(row => {
+        const region = row.vung_trong_tam || row.vung;
+        const place = row.tinh || region || '—';
+        const secondary = [region && region !== place ? region : '',
+          row.o_lat != null && row.o_lon != null ? 'Ô ' + row.o_lat + ' / ' + row.o_lon : ''].filter(Boolean);
+        const land = Number.isFinite(row.ty_le_dat_vn)
+          ? ' title="' + number(row.ty_le_dat_vn * 100, 1) + '% diện tích ô là đất liền Việt Nam"' : '';
+        return [
+          e(timeLabel(row.thoi_gian_canh_bao, true)),
+          '<b' + land + '>' + e(place) + '</b>' + (secondary.length ? '<br><small class="muted">' +
+            e(secondary.join(' · ')) + '</small>' : ''),
+          e(number(row.co_tb, 5) + ' / ' + number(row.nguong, 5)),
+          e(row.vuot_pct == null ? '—' : number(row.vuot_pct, 1) + '%'),
+        ];
+      });
+      const alertHeaders = ['Giờ ghi cảnh báo', 'Tỉnh / vùng', 'Cột CO / P95', 'Mức vượt'];
+      const check = data.cross_check;
       const liveStatus = '<span id="stream-status" class="badge ' + (replay || active ? 'done' : '') + '">' + text + '</span>';
       const moreAlertsOpen = host.querySelector('#more-stream-alerts')?.open;
       host.dataset.updated = now || '';
@@ -510,12 +519,18 @@ export async function stream(main, query, signal) {
         kpi('Cảnh báo của lô gần nhất', number(state.batch_alerts), state.batch != null ? 'Lô ' + state.batch : 'Chờ số đo', 'stream') +
         '</div><section class="card">' + cardHead('Cảnh báo gần nhất', now ? 'Lô cập nhật ' + timeLabel(now, true) : '',
           liveStatus + '<button type="button" class="button" id="refresh-stream">' + icon('reset', 15) + ' Làm mới</button>') +
-        (alertRows.length ? '<div id="stream-alerts">' + table(alertHeaders, alertRows.slice(0, 8)) + '</div>' :
+        (alertRows.length ? '<div id="stream-alerts" class="stream-alert-table">' + table(alertHeaders, alertRows.slice(0, 8)) + '</div>' :
           empty('Chưa ghi nhận cảnh báo')) +
         (alertRows.length > 8 ? '<details id="more-stream-alerts" class="disclosure"' + (moreAlertsOpen ? ' open' : '') +
-          '><summary>Xem thêm cảnh báo</summary><div>' +
+          '><summary>Xem thêm cảnh báo</summary><div class="stream-alert-table">' +
           table(alertHeaders, alertRows.slice(8)) + '</div></details>' : '') +
-        '<p class="card-foot">Giờ Việt Nam · Cột CO tính theo mol/m². Độ trễ từ lúc gửi đến lúc xử lý xong. Tự làm mới mỗi 10 giây.</p></section>' +
+        '<p class="card-foot">Chỉ hiện ô có ít nhất 50% đất liền Việt Nam. Cột CO tính theo mol/m². Tự làm mới mỗi 10 giây.</p></section>' +
+        (check ? '<section id="stream-cross-check" class="card spacer">' + cardHead('Kiểm chéo với batch', 'Ô trong Việt Nam · phát lại tháng 03/2025') +
+          '<div class="result-item"><span>Khớp theo batch</span><strong>' + number(check.batch_match_pct, 2) + '% · ' +
+          number(check.chung) + '/' + number(check.canh_bao_batch) + '</strong></div>' +
+          '<div class="result-item"><span>Khớp theo stream</span><strong>' + number(check.stream_match_pct, 2) + '% · ' +
+          number(check.chung) + '/' + number(check.canh_bao_stream) + '</strong></div>' +
+          '<p class="card-foot">Một quỹ đạo có thể nằm trong hai lô, khiến một phần của ô vượt ngưỡng.</p></section>' : '') +
         (data.batches.length ? '<section class="card spacer">' + cardHead('Độ trễ theo lô', 'Các lô xử lý gần nhất · giây') +
           '<div id="stream-chart"></div></section>' : '') +
         (delay5 == null || delay30 == null ? '' : '<section class="card spacer">' + cardHead('Đối chứng phát lại', 'Độ trễ trung bình trong hệ thống',
