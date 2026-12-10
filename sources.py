@@ -1,0 +1,421 @@
+"""Nguồn dữ liệu của dashboard. Mọi chỉ số giữ đơn vị và xuất xứ."""
+import csv
+import json
+import math
+import re
+from collections import Counter, defaultdict
+from datetime import date, timedelta
+from functools import lru_cache
+from itertools import islice
+
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.dataset as ds
+
+from experiments import EVIDENCE, STAGES
+
+GRID_LAT = 8.2
+GRID_LON = 102.1
+GRID_STEP = 0.1
+GRID_SIZE = (152, 74)
+META_FIELDS = ("giai_doan", "thi_nghiem", "chi_so", "phuong_an", "nhan", "ghi_chu", "lan_chay", "don_vi")
+
+
+def read_csv(path):
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        return list(csv.DictReader(file))
+
+
+def clean(value):
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {k: clean(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [clean(v) for v in value]
+    return value
+
+
+def numeric(value):
+    try:
+        return clean(float(value))
+    except (TypeError, ValueError):
+        return None
+
+
+def read_jsonl(path):
+    if not path.is_file():
+        return []
+    # Nếu tiến trình ghi đang nối dòng cuối, lần đọc sau nhận đủ dòng đó.
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    rows = []
+    for index, line in enumerate(lines):
+        if not line.strip():
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            if index != len(lines) - 1:
+                raise
+    return clean(rows)
+
+
+def safe_file(root, name):
+    path = (root / name).resolve()
+    if not path.is_relative_to(root.resolve()):
+        raise ValueError("Tên tệp nằm ngoài thư mục nguồn.")
+    return path
+
+
+class Sources:
+    def __init__(self, project, data=None, metrics=None, docs=None):
+        self.project = project.resolve()
+        self.data = (data or self.project / "data" / "app").resolve()
+        self.metrics = (metrics or self.project / "metrics" / "so_do.jsonl").resolve()
+        if self.metrics.is_dir():
+            self.metrics /= "so_do.jsonl"
+        self.docs = (docs or self.project / "docs").resolve()
+
+    def numbers(self):
+        if not self.metrics.is_file():
+            return []
+        stat = self.metrics.stat()
+        return self._numbers(stat.st_mtime_ns, stat.st_size)
+
+    @lru_cache(maxsize=2)
+    def _numbers(self, modified, size):
+        return list(reversed(sorted(read_jsonl(self.metrics), key=lambda row: row.get("thoi_diem", ""))))
+
+    def overview(self):
+        rows = self.numbers()
+
+        def find(experiment, name, option=None, label=None):
+            return next((r for r in rows if r["thi_nghiem"] == experiment and r["chi_so"] == name
+                         and (option is None or r["phuong_an"] == option)
+                         and (label is None or r["nhan"] == label)), None)
+
+        locations = [
+            ("orbits", find("tong_ket_s5p", "so_file")),
+            ("rows", find("tao_o_ngay", "so_dong_vao", "qa_0_5")),
+            ("raw", find("tong_ket_luu_tru", "dung_luong", "tho", "s5p_co")),
+            ("parquet", find("tong_ket_luu_tru", "dung_luong", "parquet_zstd", "s5p_co")),
+            ("cells", find("tao_o_ngay", "so_dong_o_ngay", "qa_0_5")),
+            ("fires", find("tao_o_ngay", "firms_trong_khung", "qa_0_5")),
+            ("coverage", find("do_phu", "ti_le_phu_tb")),
+        ]
+        status_path = self.docs / "STATUS.md"
+        status_text = status_path.read_text(encoding="utf-8-sig") if status_path.is_file() else ""
+        status = {}
+        mode = "pending"
+        for line in status_text.splitlines():
+            if line.startswith("## "):
+                mode = {"xong": "done", "đã xong": "done", "đang làm": "active"}.get(line[3:].strip().lower(), "pending")
+            if line.startswith("- ") and mode != "pending":
+                for match in re.finditer(r"\bGĐ\s*(\d\d)(?:\s*[–-]\s*(?:GĐ\s*)?(\d\d))?", line):
+                    start, end = int(match[1]), int(match[2] or match[1])
+                    for number in range(start, end + 1):
+                        status[f"{number:02}"] = mode
+        catalog = self.catalog()
+        return {
+            "kpi": dict(locations),
+            "span": [catalog["days"][0], catalog["days"][-1]] if catalog["days"] else [],
+            "latest": catalog["days"][-1] if catalog["days"] and catalog["has_cells"] else None,
+            "stages": [{"id": key, "title": name, "state": status.get(key, "pending")}
+                       for key, name in STAGES.items()],
+            "updated": rows[0]["thoi_diem"] if rows else None,
+            "season_image": self.figure("04-ban-do-co-mua.png"),
+        }
+
+    def find_export(self, *names):
+        return next((self.data / name for name in names if (self.data / name).exists()), None)
+
+    def summary_path(self, stem):
+        file = self.find_export(f"{stem}.csv", f"{stem}.parquet", stem)
+        if file:
+            return file
+        existing = self.project / "data" / "ket_qua" / f"{stem}.csv"
+        return existing if existing.is_file() else None
+
+    def summary(self, stem):
+        path = self.summary_path(stem)
+        if not path:
+            return []
+        return read_csv(path) if path.suffix == ".csv" else clean(ds.dataset(path, format="parquet").to_table().to_pylist())
+
+    def figure(self, name):
+        for root, group in ((self.data, "export"), (self.docs / "hinh", "hinh")):
+            if (root / name).is_file():
+                return f"/media/{group}/{name}"
+        return None
+
+    def boundary(self):
+        local = self.project / "data" / "raw" / "ranh_gioi" / "gadm41_VNM_0.json"
+        return self.find_export("ranh_gioi_vn.geojson", "vn.geojson", "vn_boundary.geojson", "gadm41_VNM_0.json") or (local if local.is_file() else None)
+
+    def cells_path(self):
+        return self.find_export("o_ngay", "o_ngay.parquet", "grid_daily", "grid_daily.parquet")
+
+    def fires_path(self):
+        return self.find_export("firms", "firms.parquet", "firms_points", "firms_points.parquet", "diem_chay.parquet", "firms.csv")
+
+    def catalog(self):
+        coverage = self.summary("do_phu_ngay")
+        cells = self.cells_path()
+        days = sorted({str(row["ngay"])[:10] for row in coverage if row.get("ngay")})
+        if cells and not days:
+            stat = cells.stat()
+            days = self._cell_days(cells, stat.st_mtime_ns)
+        return {"days": days, "months": sorted({day[:7] for day in days}),
+                "has_cells": bool(cells), "has_fires": bool(self.fires_path())}
+
+    @lru_cache(maxsize=2)
+    def _cell_days(self, path, modified):
+        dataset = open_dataset(path)
+        name = column(dataset, "ngay", "date", "day")
+        values = set()
+        for batch in dataset.to_batches(columns=[name], batch_size=65536):
+            values.update(str(value)[:10] for value in pc.unique(batch.column(0)).to_pylist() if value)
+        return sorted(values)
+
+    def map_slice(self, period, include_fires):
+        # Validate the calendar independently of path and Arrow syntax.
+        start, stop = period_bounds(period)
+        cells_path = self.cells_path()
+        monthly_path = self.find_export("luoi_thang.parquet") if len(period) == 7 else None
+        cells = self._grid_slice(monthly_path or cells_path, period, start, stop, bool(monthly_path)) if monthly_path or cells_path else []
+        fire_path = self.fires_path()
+        fires = self._fire_slice(fire_path, period, start, stop) if include_fires and fire_path else []
+        return {"period": period, "cells": cells, "fires": fires,
+                "has_cells": bool(monthly_path or cells_path), "has_fires": bool(fire_path),
+                "fire_count": sum(row[2] for row in fires)}
+
+    def _grid_slice(self, path, period, start, stop, monthly=False):
+        dataset = open_dataset(path)
+        y = column(dataset, "o_lat", "grid_y")
+        x = column(dataset, "o_lon", "grid_x")
+        co = column(dataset, "co_tb", "co_mean", "co")
+        pixels = column(dataset, "so_diem_anh", "pixel_count", required=False)
+        selected = [y, x, co] + ([pixels] if pixels else [])
+        if monthly:
+            filter_expr = ds.field("thang") == period
+        else:
+            day = column(dataset, "ngay", "date", "day")
+            filter_expr = period_filter(dataset, day, period, start, stop)
+        table = dataset.to_table(columns=selected, filter=filter_expr)
+        if not pixels:
+            pixels = "pixel_count"
+            table = table.append_column(pixels, pa.nulls(len(table), type=pa.int64()))
+        if len(period) == 7 and not monthly:
+            # One equal weight per observed cell-day. Pixel count stays a separate measure.
+            table = table.group_by([y, x]).aggregate([(co, "mean"), (pixels, "sum")])
+        return [
+            [iy, ix, round(v, 6), count]
+            for iy, ix, v, count in zip(*(col.to_pylist() for col in table.columns))
+            if iy is not None and ix is not None and v is not None and math.isfinite(v)
+        ]
+
+    def _fire_slice(self, path, period, start, stop):
+        if path.suffix == ".csv":
+            rows = read_csv(path)
+            rows = [row for row in rows if str(row.get("ngay_vn", row.get("ngay", row.get("date", "")))).startswith(period)]
+            points = [(numeric(row.get("latitude", row.get("lat"))), numeric(row.get("longitude", row.get("lon")))) for row in rows]
+        else:
+            dataset = open_dataset(path)
+            day = column(dataset, "ngay_vn", "ngay", "date", "day")
+            lat = column(dataset, "latitude", "lat", "vi_do")
+            lon = column(dataset, "longitude", "lon", "kinh_do")
+            table = dataset.to_table(columns=[lat, lon], filter=period_filter(dataset, day, period, start, stop))
+            points = zip(table[lat].to_pylist(), table[lon].to_pylist())
+        bounds = (GRID_LAT + GRID_SIZE[0] * GRID_STEP, GRID_LON + GRID_SIZE[1] * GRID_STEP)
+        points = [(lat, lon) for lat, lon in points if lat is not None and lon is not None
+                  and GRID_LAT <= lat <= bounds[0] and GRID_LON <= lon <= bounds[1]]
+        if len(period) == 10:
+            return [[round(lat, 5), round(lon, 5), 1] for lat, lon in points]
+        grouped = Counter((min(GRID_SIZE[0] - 1, math.floor((lat - GRID_LAT) / GRID_STEP + 1e-9)),
+                           min(GRID_SIZE[1] - 1, math.floor((lon - GRID_LON) / GRID_STEP + 1e-9))) for lat, lon in points)
+        return [[round(GRID_LAT + (iy + .5) * GRID_STEP, 3), round(GRID_LON + (ix + .5) * GRID_STEP, 3), count]
+                for (iy, ix), count in grouped.items()]
+
+    def cell(self, lat, lon):
+        path = self.cells_path()
+        if path is None:
+            return {"rows": [], "available": False}
+        dataset = open_dataset(path)
+        y = column(dataset, "o_lat", "grid_y")
+        x = column(dataset, "o_lon", "grid_x")
+        day = column(dataset, "ngay", "date", "day")
+        co = column(dataset, "co_tb", "co_mean", "co")
+        table = dataset.to_table(columns=[day, co], filter=(ds.field(y) == lat) & (ds.field(x) == lon))
+        rows = [[str(d)[:10], round(v, 6)] for d, v in zip(table[day].to_pylist(), table[co].to_pylist())
+                if d is not None and v is not None and math.isfinite(v)]
+        return {"lat": lat, "lon": lon, "available": True, "rows": sorted(rows)}
+
+    def trends(self):
+        regions = {"TP.HCM", "Cả nước"}
+
+        def series(rows):
+            return sorted([
+                {"period": str(row.get("thang", row.get("ngay", ""))), "region": row["vung"],
+                 "co": numeric(row.get("co_tb")), "rain": numeric(row.get("mua_tb_mm", row.get("mua_tb"))),
+                 "wind": numeric(row.get("gio_tb_ms", row.get("gio_tb"))), "fire": numeric(row.get("so_diem_chay")),
+                 "cells": numeric(row.get("so_o_ngay", row.get("so_o")))}
+                for row in rows if row.get("vung") in regions
+            ], key=lambda row: row["period"])
+
+        monthly = series(self.summary("co_thang_vung") or self.summary("vung_thang"))
+        daily = series(self.summary("co_ngay_vung"))
+        seasons = [r for r in reversed(self.numbers()) if r["thi_nghiem"] == "co_theo_mua" and r["nhan"] in regions]
+        return {"monthly": monthly, "daily": daily, "seasons": seasons}
+
+    def fire_preview(self):
+        """Pearson theo vùng–ngày. Độ trễ d nghĩa là cháy xảy ra trước ngày đo CO d ngày."""
+        co = self.summary("co_ngay_vung")
+        fire = self.summary("chay_ngay_vung")
+        if not co or not fire:
+            return {}
+        first = min(date.fromisoformat(str(row["ngay"])) for row in co)
+        last = max(date.fromisoformat(str(row["ngay"])) for row in co)
+        by_region = defaultdict(dict)
+        regions = {row["vung"] for row in co}
+        for row in fire:
+            if row["vung"] in regions and row.get("loai_vung") != "vung6":
+                by_region[row["vung"]][str(row["ngay"])] = row["so_diem_chay"]
+        output = {}
+        for region in sorted(regions):
+            observations = [(date.fromisoformat(str(row["ngay"])), row["co_tb"]) for row in co
+                            if row["vung"] == region and numeric(row["co_tb"]) is not None]
+            output[region] = {}
+            for lag in range(3):
+                points = [[by_region[region].get((day - timedelta(days=lag)).isoformat(), 0), round(value, 6), day.isoformat()]
+                          for day, value in observations if first <= day - timedelta(days=lag) <= last]
+                r = None
+                if len(points) > 1:
+                    try:
+                        from statistics import correlation
+                        x, y, _ = zip(*points)
+                        r = correlation(x, y)
+                    except (ValueError, ArithmeticError):
+                        pass
+                output[region][str(lag)] = {"r": r, "points": sorted(points, key=lambda p: p[2])}
+        return output
+
+    def analysis(self, topic):
+        if topic == "stream":
+            state = self.find_export("streaming.json", "stream_status.json", "streaming_status.json")
+            alerts = self.find_export("canh_bao.jsonl", "alerts.jsonl", "stream_alerts.jsonl")
+            streaming = clean(json.loads(state.read_text(encoding="utf-8-sig"))) if state else {}
+            return {"state": streaming, "alerts": list(reversed(read_jsonl(alerts)))[0:50] if alerts else [],
+                    "metrics": [row for row in self.numbers() if row["giai_doan"] == "06"][:100]}
+        if topic == "fire":
+            return {"lag": self.first_summary("tuong_quan_tre", "tuong_quan", "co_diem_chay_tre", "fire_lag"),
+                    "preview": self.fire_preview(),
+                    "figures": self.stage_figures("05", ("tuong-quan", "diem-chay", "chay-co", "do-tre", "scatter"))}
+        return {
+            "clusters": self.first_summary("cum_tom_tat", "cum", "kmeans_tom_tat", "kmeans"),
+            "models": self.first_summary("chi_so_du_bao", "hoi_quy", "ket_qua_hoi_quy", "model_metrics"),
+            "predictions": self.first_summary("du_bao_mau", "du_bao", "predictions"),
+            "anomalies": self.first_summary("bat_thuong_mau", "bat_thuong", "vuot_p95", "anomalies"),
+            "figures": self.stage_figures("05", ("cum", "kmeans", "du-bao", "hoi-quy", "p95", "bat-thuong")),
+            "metrics": [row for row in self.numbers() if row["giai_doan"] == "05"],
+        }
+
+    def first_summary(self, *names):
+        for name in names:
+            path = self.summary_path(name)
+            if not path:
+                continue
+            if path.suffix == ".csv":
+                with path.open(encoding="utf-8-sig", newline="") as file:
+                    return list(islice(csv.DictReader(file), 100))
+            return clean(ds.dataset(path, format="parquet").head(100).to_pylist())
+        return []
+
+    def stage_figures(self, stage, tokens):
+        return [{"title": path.stem[3:].replace("-", " ").capitalize(), "url": self.figure(path.name)}
+                for path in sorted((self.docs / "hinh").glob(f"{stage}-*.png"))
+                if any(token in path.stem for token in tokens)]
+
+    def metric_catalog(self):
+        group = defaultdict(lambda: defaultdict(Counter))
+        rows = self.numbers()
+        for row in rows:
+            group[row["giai_doan"]][row["thi_nghiem"]][row["chi_so"]] += 1
+        return {"count": len(rows), "groups": group, "evidence": EVIDENCE, "stages": STAGES}
+
+    def metric_rows(self, stage, experiment, metric, search, page, size):
+        rows = self.numbers()
+        search = search.casefold().strip()
+        filtered = [row for row in rows
+                    if (not stage or row["giai_doan"] == stage)
+                    and (not experiment or row["thi_nghiem"] == experiment)
+                    and (not metric or row["chi_so"] == metric)
+                    and (not search or search in " ".join(str(row.get(key, "")) for key in META_FIELDS).casefold())]
+        chart = {}
+        if experiment and metric:
+            for row in filtered:
+                value = row["gia_tri"]
+                if not isinstance(value, (int, float)) or isinstance(value, bool):
+                    continue
+                option = row["phuong_an"] or row["nhan"] or "Kết quả"
+                bucket = chart.setdefault((option, row["don_vi"]), [0, 0])
+                bucket[0] += value
+                bucket[1] += 1
+        return {"rows": filtered[(page - 1) * size:page * size], "total": len(filtered),
+                "chart": [{"name": key[0], "unit": key[1], "value": val[0] / val[1], "n": val[1]}
+                          for key, val in sorted(chart.items())] if len(chart) <= 25 else []}
+
+    def journal(self):
+        docs = []
+        for group in ("nhat-ky", "quyet-dinh"):
+            for file in sorted((self.docs / group).glob("*.md")):
+                if file.name.startswith("_"):
+                    continue
+                text = file.read_text(encoding="utf-8-sig")
+                title = next((line[2:].strip() for line in text.splitlines() if line.startswith("# ")), file.stem)
+                docs.append({"group": group, "name": file.name, "title": title,
+                             "sections": [line[3:].strip() for line in text.splitlines() if line.startswith("## ")]})
+        return docs
+
+    def journal_page(self, group, name):
+        if group not in {"nhat-ky", "quyet-dinh"} or not re.fullmatch(r"[A-Za-z0-9_ .-]+\.md", name) or name.startswith("_"):
+            raise FileNotFoundError
+        path = safe_file(self.docs / group, name)
+        return {"markdown": path.read_text(encoding="utf-8-sig")}
+
+
+def column(dataset, *names, required=True):
+    result = next((name for name in names if name in dataset.schema.names), None)
+    if required and not result:
+        raise KeyError(f"Thiếu cột {names[0]}")
+    return result
+
+
+def open_dataset(path):
+    return ds.dataset(path, format="parquet", partitioning="hive", exclude_invalid_files=True, ignore_prefixes=[".", "_"])
+
+
+def period_bounds(period):
+    if len(period) == 10:
+        start = date.fromisoformat(period)
+        return start, date.fromordinal(start.toordinal() + 1)
+    start = date.fromisoformat(period + "-01")
+    stop = date(start.year + int(start.month == 12), start.month % 12 + 1, 1)
+    return start, stop
+
+
+def period_filter(dataset, day, period, start, stop):
+    kind = dataset.schema.field(day).type
+    if pa.types.is_date(kind):
+        start, stop = pa.scalar(start, type=kind), pa.scalar(stop, type=kind)
+    elif pa.types.is_timestamp(kind):
+        start, stop = pc.cast(pa.scalar(start), kind), pc.cast(pa.scalar(stop), kind)
+    else:
+        start, stop = start.isoformat(), stop.isoformat()
+    expr = (ds.field(day) >= start) & (ds.field(day) < stop)
+    if "thang" in dataset.schema.names and day != "thang" and pa.types.is_string(dataset.schema.field("thang").type):
+        expr &= ds.field("thang") == period[:7]
+    if "year" in dataset.schema.names:
+        kind = dataset.schema.field("year").type
+        expr &= ds.field("year") == (int(period[:4]) if pa.types.is_integer(kind) else period[:4])
+    return expr
+
