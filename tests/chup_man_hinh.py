@@ -1,0 +1,159 @@
+"""Kiểm tra Chromium và chụp ảnh tại 1440×1000 và 390×844."""
+import argparse
+import os
+from pathlib import Path
+from statistics import median
+from time import perf_counter
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+PAGES = {
+    "tong-quan": ("Tổng quan", 'canvas[data-ready="true"]'),
+    "ban-do": ("Bản đồ CO", 'canvas[data-ready="true"]'),
+    "xu-huong": ("TP.HCM & xu hướng", "#co-trend svg"),
+    "diem-chay": ("CO & điểm cháy", '#fire-map canvas[data-ready="true"]'),
+    "phan-tich": ("Phân tích & ML", ".card"),
+    "streaming": ("Gần thời gian thực", "#refresh-stream"),
+    "he-thong": ("Hệ thống Big Data", "#metric-grid table"),
+    "nhat-ky": ("Nhật ký", ".journal-body"),
+}
+
+
+def launch(playwright):
+    cache = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "ms-playwright"
+    installed = sorted(cache.glob("chromium_headless_shell-*/chrome-headless-shell-win64/chrome-headless-shell.exe"))
+    if installed:
+        return playwright.chromium.launch(executable_path=str(installed[-1]))
+    return playwright.chromium.launch(channel="msedge")
+
+
+def check_page(page, route, title, marker):
+    if route == "tong-quan":
+        expect(page.locator("main .kpi")).to_have_count(6)
+    expect(page.locator("main").get_by_role("heading", level=1, name=title, exact=True)).to_be_visible()
+    page.locator(marker).first.wait_for()
+    expect(page.locator("main .empty.error")).to_have_count(0)
+    width, document_width = page.evaluate("[window.innerWidth,document.documentElement.scrollWidth]")
+    assert document_width <= width + 1, (route, width, document_width)
+
+
+def interactions(page, base):
+    page.goto(base + "/#ban-do")
+    expect(page.locator("canvas[data-ready=true]")).to_be_visible()
+    expect(page.locator("#map-count")).to_contain_text("ô có CO")
+    page.get_by_role("checkbox", name="Điểm cháy FIRMS").check()
+    expect(page.locator("#fire-key")).to_contain_text("điểm cháy")
+    page.get_by_role("button", name="Tháng", exact=True).click()
+    expect(page.locator("#fire-key")).to_contain_text("gộp theo ô")
+    canvas = page.locator("canvas")
+    canvas.focus()
+    canvas.press("ArrowRight")
+    canvas.press("Enter")
+    expect(page.locator("#cell-series svg")).to_be_visible()
+    slider = page.get_by_role("slider")
+    last = page.locator("#map-period").inner_text()
+    slider.focus()
+    slider.press("ArrowLeft")
+    expect(page.locator("#map-period")).not_to_have_text(last)
+
+    page.goto(base + "/#xu-huong")
+    expect(page.locator("#co-trend svg")).to_be_visible()
+    page.get_by_role("button", name="Ngày", exact=True).click()
+    expect(page.locator("#wind-trend svg")).to_be_visible()
+    expect(page.locator("#rain-trend svg")).to_be_visible()
+
+    page.goto(base + "/#diem-chay")
+    expect(page.locator("#fire-chart svg")).to_be_visible()
+    page.locator("#fire-region").select_option("TP.HCM")
+    page.get_by_role("button", name="2 ngày", exact=True).click()
+    expect(page.get_by_role("button", name="2 ngày", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#fire-chart circle").first).to_be_attached()
+
+    page.goto(base + "/#he-thong")
+    expect(page.locator("#metric-grid table")).to_be_visible()
+    page.get_by_role("button", name="Định dạng & nén", exact=True).click()
+    expect(page.locator("#metric-chart .bar-row")).to_have_count(7)
+    expect(page.locator("#metric-grid table tbody tr")).to_have_count(21)
+    page.get_by_role("searchbox").fill("parquet_zstd")
+    expect(page.locator("#metric-grid table tbody tr")).to_have_count(3)
+    page.get_by_role("searchbox").fill("")
+    page.locator("#stage-filter").select_option("02")
+    expect(page.locator("#metric-grid table tbody tr")).to_have_count(30)
+    page.get_by_role("button", name="Sau", exact=True).click()
+    expect(page.locator("#page-label")).to_contain_text("Trang 2/")
+
+    page.goto(base + "/#nhat-ky?stage=04")
+    expect(page.locator(".journal-body img").first).to_be_attached()
+    expect(page.locator(".journal-body table").first).to_be_visible()
+    page.get_by_role("button", name="Quyết định", exact=True).click()
+    expect(page.locator(".journal-body h1")).to_contain_text("QD-app-01")
+
+
+def run(base):
+    output = ROOT / "docs" / "screenshots"
+    output.mkdir(parents=True, exist_ok=True)
+    screenshots = []
+    load_times = []
+    failures = []
+    with sync_playwright() as p:
+        browser = launch(p)
+        for size, viewport in (("desktop", {"width": 1440, "height": 1000}),
+                               ("mobile", {"width": 390, "height": 844})):
+            page = browser.new_page(viewport=viewport, device_scale_factor=1, is_mobile=size == "mobile",
+                                    has_touch=size == "mobile")
+            page.set_default_timeout(7000)
+            page.on("pageerror", lambda error: failures.append(str(error)))
+            page.on("response", lambda response: failures.append(f"{response.status} {response.url}")
+                    if response.status >= 400 else None)
+            for theme in ("dark", "light"):
+                page.goto(base + "/#tong-quan", wait_until="domcontentloaded")
+                if page.locator("html").get_attribute("data-theme") != theme:
+                    page.locator("#theme").click()
+                expect(page.locator("html")).to_have_attribute("data-theme", theme)
+                if size == "mobile":
+                    page.locator("#menu").click()
+                    expect(page.locator("#menu")).to_have_attribute("aria-expanded", "true")
+                    page.locator('#nav a[href="#ban-do"]').click()
+                    expect(page.locator("#menu")).to_have_attribute("aria-expanded", "false")
+                for route, (title, marker) in PAGES.items():
+                    start = perf_counter()
+                    if route == "tong-quan":
+                        page.goto(base + "/#tong-quan", wait_until="domcontentloaded")
+                        page.reload(wait_until="domcontentloaded")
+                    else:
+                        examples = {
+                            "ban-do": "?fires=1",
+                            "he-thong": "?stage=03&experiment=dinh_dang&metric=thoi_gian_q2",
+                            "nhat-ky": "?stage=04",
+                        }
+                        destination = route + examples.get(route, "")
+                        page.goto(base + "/#" + destination, wait_until="domcontentloaded")
+                    check_page(page, route, title, marker)
+                    if route == "ban-do":
+                        expect(page.locator("#fire-key")).to_contain_text("điểm cháy")
+                        page.locator("canvas").press("Enter")
+                        expect(page.locator("#cell-series svg")).to_be_visible()
+                        page.evaluate("window.scrollTo(0, 0)")
+                    if route == "tong-quan" and size == "desktop":
+                        load_times.append(perf_counter() - start)
+                    if route == "nhat-ky":
+                        page.locator(".journal-body img").evaluate_all(
+                            "(images) => Promise.all(images.map(img => { img.loading = 'eager'; return img.decode(); }))")
+                    path = output / f"app-{route}-{theme}-{size}.png"
+                    page.screenshot(path=path, full_page=True, animations="disabled")
+                    screenshots.append(path)
+                expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            if size == "desktop":
+                interactions(page, base)
+            page.close()
+        browser.close()
+    assert not failures, failures
+    print(f"{len(screenshots)} ảnh. Tổng quan desktop từ điều hướng đến bản đồ: "
+          f"trung vị {median(load_times):.2f} giây, {len(load_times)} lần.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--url", default="http://127.0.0.1:8765")
+    run(parser.parse_args().url.rstrip("/"))
