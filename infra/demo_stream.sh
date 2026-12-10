@@ -1,0 +1,33 @@
+#!/bin/bash
+# Bật/tắt demo streaming bằng một lệnh (trong WSL):
+#   bash pipeline/infra/demo_stream.sh bat         # HDFS + YARN + Kafka, consumer Spark (trigger 10 s), producer phát lại chậm, lặp
+#   bash pipeline/infra/demo_stream.sh trang_thai  # xem cảnh báo mới nhất
+#   bash pipeline/infra/demo_stream.sh tat         # dừng producer, consumer, Kafka (HDFS, YARN vẫn chạy; tắt hẳn: tat.sh)
+# Biến: THANG (tháng phát lại, mặc định 2025-03), TOC_DO (bản ghi/giây, mặc định 300).
+source "$(dirname "${BASH_SOURCE[0]}")/kafka_chung.sh"
+cd "$GOC_DO_AN"
+case "${1:-}" in
+  bat)
+    KAFKA=1 bash pipeline/infra/bat.sh || exit 1
+    tao_topic co_vetinh_s5p 3; tao_topic co_vetinh_canh_bao 1
+    setsid nohup bash pipeline/infra/spark_nop.sh pipeline/stream/consumer_canh_bao.py --trigger "10 seconds" \
+      --bat-dau latest --phuong-an demo > /tmp/co_vetinh_demo_consumer.log 2>&1 < /dev/null &
+    cho_dong /tmp/co_vetinh_demo_consumer.log STREAM_SAN_SANG 240 || { echo "!! consumer chua len, xem /tmp/co_vetinh_demo_consumer.log"; exit 1; }
+    setsid nohup python3 pipeline/stream/producer_phat_lai.py --thang "${THANG:-2025-03}" --toc-do "${TOC_DO:-300}" --lap \
+      > /tmp/co_vetinh_demo_producer.log 2>&1 < /dev/null &
+    echo "Demo đang chạy. Cảnh báo: data/app/stream/canh_bao.jsonl; số đo: data/app/stream/so_do_stream.jsonl"
+    echo "YARN UI http://localhost:8088 · Spark UI http://localhost:4040 · log /tmp/co_vetinh_demo_*.log" ;;
+  trang_thai)
+    pgrep -f producer_phat_lai.py > /dev/null && echo "producer: chạy" || echo "producer: tắt"
+    pgrep -f consumer_canh_bao.py > /dev/null && echo "consumer: chạy" || echo "consumer: tắt"
+    echo "Số cảnh báo: $(wc -l < data/app/stream/canh_bao.jsonl 2>/dev/null || echo 0)"
+    tail -3 data/app/stream/canh_bao.jsonl 2>/dev/null
+    tail -1 data/app/stream/so_do_stream.jsonl 2>/dev/null ;;
+  tat)
+    pkill -f producer_phat_lai.py
+    pkill -f consumer_canh_bao.py
+    for id in $(yarn application -list 2>/dev/null | grep co_vetinh_stream | awk '{print $1}'); do yarn application -kill "$id" > /dev/null 2>&1; done
+    pgrep -f '[k]afka.Kafka' > /dev/null && kafka_lenh kafka-server-stop.sh
+    echo "Đã tắt demo streaming." ;;
+  *) echo "Dùng: bash pipeline/infra/demo_stream.sh bat|trang_thai|tat"; exit 1 ;;
+esac

@@ -13,6 +13,8 @@ if [ "${MASTER:-yarn}" = yarn ]; then
 else
   ARGS=(--master "$MASTER")
 fi
+# job streaming cần jar Spark–Kafka (đã có sẵn trong ~/.ivy2/jars từ đồ án trước, không phải tải)
+case "$JOB" in *stream/*) IV=$HOME/.ivy2/jars; ARGS+=(--jars "$IV/org.apache.spark_spark-sql-kafka-0-10_2.12-3.5.1.jar,$IV/org.apache.spark_spark-token-provider-kafka-0-10_2.12-3.5.1.jar,$IV/org.apache.kafka_kafka-clients-3.4.1.jar,$IV/org.apache.commons_commons-pool2-2.11.1.jar");; esac
 cd "$GOC_DO_AN" && spark-submit "${ARGS[@]}" --driver-memory "${RAM_DRIVER:-1g}" \
   --conf spark.sql.session.timeZone=UTC --conf spark.ui.showConsoleProgress=false \
   --conf spark.sql.parquet.compression.codec=zstd $THEM "$JOB" "$@"   # zstd: QD-008

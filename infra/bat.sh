@@ -66,7 +66,7 @@ if [ "${KAFKA:-0}" = 1 ]; then
   if pgrep -f '[k]afka.Kafka' > /dev/null; then
     echo "Kafka đã chạy"; DA_CHAY_KAFKA=1
   else
-    JAVA_HOME=$JAVA17 PATH=$JAVA17/bin:$PATH setsid nohup "$KAFKA_HOME/bin/kafka-server-start.sh" -daemon       "$KAFKA_HOME/config/server.properties" > /dev/null 2>&1 < /dev/null &
+    KAFKA_HEAP_OPTS="-Xmx512m -Xms256m" JAVA_HOME=$JAVA17 PATH=$JAVA17/bin:$PATH setsid nohup "$KAFKA_HOME/bin/kafka-server-start.sh" -daemon       "$KAFKA_HOME/config/server.properties" > /dev/null 2>&1 < /dev/null &
   fi
   for _ in $(seq 1 30); do
     JAVA_HOME=$JAVA17 PATH=$JAVA17/bin:$PATH "$KAFKA_HOME/bin/kafka-topics.sh" --bootstrap-server localhost:9092 --list > /dev/null 2>&1 && break

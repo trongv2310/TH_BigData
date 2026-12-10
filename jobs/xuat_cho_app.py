@@ -129,7 +129,19 @@ def bang_o_luoi(spark):
     return o_luoi(spark).orderBy("o_lat", "o_lon")
 
 
+def gd05(ten):
+    return lambda spark: spark.read.parquet(f"{HDFS}/output/gd05/{ten}")
+
+
 DANH_SACH = {   # tên file -> (hàm, mô tả ngắn, nguồn)
+    "tuong_quan": (gd05("tuong_quan"), "tuong quan Pearson lech CO vs diem chay 3x3 theo vung x mua x tre", "phan_tich_05.py (GD05)"),
+    "cum_o": (gd05("cum_o"), "nhan cum K-Means cua tung o + ho so CO 12 thang", "phan_tich_05.py (GD05)"),
+    "cum_tom_tat": (gd05("cum_tom_tat"), "tom tat tung cum: so o, CO theo thang, diem chay", "phan_tich_05.py (GD05)"),
+    "hoi_quy_ket_qua": (gd05("hoi_quy_ket_qua"), "RMSE/MAE/R2 cua 3 mo hinh tren 2025", "phan_tich_05.py (GD05)"),
+    "hoi_quy_dac_trung": (gd05("hoi_quy_dac_trung"), "do quan trong dac trung cua GBT", "phan_tich_05.py (GD05)"),
+    "hoi_quy_vung_ngay": (gd05("hoi_quy_vung_ngay"), "CO 2025 theo ngay x vung: thuc te, GBT, khi hau", "phan_tich_05.py (GD05)"),
+    "nguong_p95": (gd05("nguong_p95"), "nguong P95 o-thang dung cho canh bao", "phan_tich_05.py (GD05)"),
+    "bat_thuong_thang": (gd05("bat_thuong_thang"), "so o-ngay vuot nguong theo thang x vung, ti le co chay gan", "phan_tich_05.py (GD05)"),
     "co_ngay_vung": (co_ngay_vung, "CO trung binh theo ngay: ca nuoc + 4 vung trong tam", "o_ngay (GD04)"),
     "co_thang_vung": (co_thang_vung, "CO theo thang x vung (trong tam va 6 vung KT-XH)", "output/vung_thang, vung6_thang (GD04)"),
     "luoi_thang": (luoi_thang, "o luoi 0,1 do x thang: CO trung binh, so ngay co du lieu (ban do)", "o_ngay (GD04)"),
@@ -197,6 +209,13 @@ def main():
                                 "mo_ta": "duong bien VN (GADM 4.1); ban do phai ghi chu QD. Hoang Sa (~16,5N 112E), QD. Truong Sa (~10N 114E) thuoc Viet Nam",
                                 "nguon": "data/raw/ranh_gioi/gadm41_VNM_0.json",
                                 "kb": round((RA / "ranh_gioi_vn.geojson").stat().st_size / 1024, 1)}
+    for ten, mo_ta in (("canh_bao", "canh bao streaming (GD06), moi dong 1 o-quy dao vuot nguong P95"),
+                       ("so_do_stream", "so do tung micro-batch streaming (GD06)")):
+        f = RA / "stream" / f"{ten}.jsonl"
+        if f.exists():   # consumer streaming tự ghi file này; ở đây chỉ ghi vào danh mục
+            danh_muc[f"stream_{ten}"] = {"tep": [f"stream/{ten}.jsonl"], "so_dong": sum(1 for _ in open(f, encoding="utf-8")),
+                                         "cot": {}, "mo_ta": mo_ta, "nguon": "pipeline/stream/consumer_canh_bao.py",
+                                         "kb": round(f.stat().st_size / 1024, 1)}
     danh_muc["_chung"] = {"cap_nhat": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
                           "tai_lieu": "docs/du-lieu-app.md", "so_do": "metrics/so_do.jsonl (app doc truc tiep)"}
     p_dm.write_text(json.dumps(danh_muc, ensure_ascii=False, indent=2), encoding="utf-8")
