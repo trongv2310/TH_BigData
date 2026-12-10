@@ -9,27 +9,37 @@
 #
 #   bash pipeline/chay_tat_ca.sh                          # tất cả (tải lại cần mạng, ~1,5 giờ riêng bước tải)
 #   bash pipeline/chay_tat_ca.sh --bo-qua-tai             # dùng data/raw có sẵn (~25–30 phút)
-#   bash pipeline/chay_tat_ca.sh --giai-doan 04,05,app,kt # chỉ chạy các giai đoạn này
+#   bash pipeline/chay_tat_ca.sh --giai-doan 04,app,kt    # chỉ chạy các giai đoạn này (~5–6 phút, không ghi số đo)
 #   bash pipeline/chay_tat_ca.sh --bo-qua-tai --tat-cum   # tắt cụm khi xong
-# Mỗi bước ghi thời gian vào metrics/so_do.jsonl (giai đoạn 06, thí nghiệm chay_lai_toan_bo), log ở /tmp/co_vetinh_chay_tat_ca/.
+# Chạy đủ bộ (03,04,05,app,kt; có hay không 02): mỗi bước ghi thời gian vào metrics/so_do.jsonl (giai đoạn 06,
+# thí nghiệm chay_lai_toan_bo), các job ghi số đo của chúng như bình thường. Log ở /tmp/co_vetinh_chay_tat_ca/.
+# Chạy một phần (--giai-doan thiếu giai đoạn): mặc định KHÔNG ghi gì vào metrics/so_do.jsonl (số đo đi vào
+# /tmp/co_vetinh_chay_tat_ca/so_do_khong_ghi.jsonl), để app và báo cáo vẫn hiện số của lần chạy đủ bộ. Muốn ghi: thêm --ghi-so-do.
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 source pipeline/infra/moi_truong.sh
-GD="02,03,04,05,app,kt"; BO_TAI=0; TAT_CUM=0
+GD="02,03,04,05,app,kt"; BO_TAI=0; TAT_CUM=0; EP_GHI=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --bo-qua-tai) BO_TAI=1 ;;
     --giai-doan) GD="$2"; shift ;;
     --tat-cum) TAT_CUM=1 ;;
-    -h|--help) sed -n 2,16p "$0"; exit 0 ;;
+    --ghi-so-do) EP_GHI=1 ;;
+    -h|--help) sed -n 2,17p "$0"; exit 0 ;;
     *) echo "Không hiểu tham số: $1"; exit 1 ;;
   esac
   shift
 done
 [ "$BO_TAI" = 1 ] && GD=$(echo ",$GD," | sed 's/,02,/,/g; s/^,//; s/,$//')
-export GHI_SO_DO=1
 export LAN_CHAY="$(date +%Y%m%d-%H%M%S)-chay-tat-ca"
 LOG=/tmp/co_vetinh_chay_tat_ca; mkdir -p "$LOG"
 co() { [[ ",$GD," == *",$1,"* ]]; }
+DU_BO=1; for g in 03 04 05 app kt; do co "$g" || DU_BO=0; done
+if [ "$DU_BO" = 1 ] || [ "$EP_GHI" = 1 ]; then
+  export GHI_SO_DO=1
+else   # chạy một phần: job Python vẫn gọi ghi(), nên đổi file số đo sang file tạm thay vì tắt
+  export GHI_SO_DO=0 SO_DO_FILE="$LOG/so_do_khong_ghi.jsonl"; : > "$SO_DO_FILE"
+  echo "Chạy một phần ($GD): KHÔNG ghi vào metrics/so_do.jsonl (số đo tạm ở $SO_DO_FILE). Muốn ghi: thêm --ghi-so-do."
+fi
 T_DAU=$(bay_gio)
 
 buoc() {   # buoc <tên> <lệnh...>: chạy, đo thời gian, ghi metrics, dừng hẳn nếu lỗi

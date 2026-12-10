@@ -1,7 +1,7 @@
 """
 Sinh một trang HTML tự chứa docs/tong-hop.html để chủ đồ án xem nhanh: sơ đồ luồng, tiến độ các giai đoạn,
 và với mỗi giai đoạn đã làm: chốt hướng gì, so sánh phương án, kỳ vọng, kết quả thật (đạt hay không), hình.
-Nội dung lấy thẳng từ nhật ký docs/nhat-ky/NN-*.md (phần a, d, e), ảnh nhúng base64, không dùng CDN.
+Nội dung lấy thẳng từ nhật ký docs/nhat-ky/NN-*.md (phần a, d, e và phần bổ sung g nếu có), ảnh nhúng base64, không dùng CDN.
 
     python pipeline/tools/xuat_trang_tong_hop.py
 Chạy lại sau mỗi giai đoạn.
@@ -102,14 +102,15 @@ def md(text):
 
 # ---------- đọc nhật ký ----------
 def tach_muc(text):
-    """{'a': ..., 'b': ..., ...} theo tiêu đề '## (x) ...'."""
+    """{'a': ..., 'b': ..., ...} theo tiêu đề '## (x) ...'; phần chữ sau (x) để ở khoá 'x_tieu_de'."""
     muc, hien, buf = {}, None, []
     for d in text.splitlines():
-        m = re.match(r"^## \(([a-f])\)", d)
+        m = re.match(r"^## \(([a-g])\)\s*(.*)$", d)
         if m:
             if hien:
                 muc[hien] = "\n".join(buf)
             hien, buf = m.group(1), []
+            muc[hien + "_tieu_de"] = m.group(2).strip()
         elif hien:
             buf.append(d)
     if hien:
@@ -154,7 +155,7 @@ def doc_nhat_ky():
         dau = text.split("\n## ", 1)[0]
         xong = re.search(r"Xong:\s*(\d{4}-\d{2}-\d{2})", dau)
         anh = []
-        for chu, duong in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", muc.get("d", "")):
+        for chu, duong in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", muc.get("d", "") + "\n" + muc.get("g", "")):
             src = anh_nhung(duong)
             if src:
                 anh.append((chu, src))
@@ -201,6 +202,8 @@ def the_giai_doan(ma, ten, nk):
     a = tach_nhan_dam(nk["muc"].get("a", ""))
     khoi = [("Chốt hướng", lay(a, "chốt hướng")), ("So sánh", lay(a, "các phương án", "phương án")),
             ("Kỳ vọng", lay(a, "kỳ vọng")), ("Kết quả thật", nk["muc"].get("e", ""))]
+    if nk["muc"].get("g", "").strip():   # phần bổ sung sau khi xong giai đoạn (vd. chạy lại toàn bộ, kiểm chéo ở GĐ06)
+        khoi.append(("Bổ sung", f'#### {nk["muc"].get("g_tieu_de", "")}\n{nk["muc"]["g"]}'))
     ra = [f'<section class="the" id="gd{ma}"><h3>GĐ{ma} · {html.escape(ten)}</h3>',
           f'<div class="mo">Nhật ký: docs/nhat-ky/{html.escape(nk["file"])}'
           f'{" · xong " + nk["xong"] if nk["xong"] else " · đang làm"}</div><div class="khoi">']
@@ -220,11 +223,17 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     nk = doc_nhat_ky()
+    # giai đoạn không có nhật ký NN-*.md (vd. GĐ07 dashboard ghi ở docs/app.md): xem bảng "## Xong" của STATUS.md
+    status = (DOCS / "STATUS.md").read_text(encoding="utf-8") if (DOCS / "STATUS.md").exists() else ""
+    bang_xong = status.split("## Xong", 1)[1].split("\n## ", 1)[0] if "## Xong" in status else ""
+    xong_status = set(re.findall(r"^\|\s*(\d\d)\s*\|", bang_xong, re.M))
     so_do = anh_nhung(str(DOCS / "hinh" / "luong-tong.png"))
     the_td = []
     for ma, ten, mo_ta in GIAI_DOAN:
         if ma in nk and nk[ma]["xong"]:
             tt, lop = f"xong {nk[ma]['xong'][8:]}/{nk[ma]['xong'][5:7]}", "tt-xong"
+        elif ma in xong_status:
+            tt, lop = "xong", "tt-xong"
         elif ma in nk:
             tt, lop = "đang làm", "tt-dang"
         else:
