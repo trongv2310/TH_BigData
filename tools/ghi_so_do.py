@@ -157,7 +157,7 @@ def _so_dep(x):
 
 
 def ve(ban_ghi_gop, ra, kieu="cot", tieu_de="", truc_x="", truc_y="", ghi_gia_tri=False, sap_xep="nhan",
-       chu_thich=""):
+       chu_thich="", log=False):
     """Vẽ biểu đồ PNG từ kết quả gop().
 
     Trục x là `nhan`; mỗi `phuong_an` là một nhóm màu. Nếu mọi bản ghi có cùng nhan, trục x là phuong_an.
@@ -171,7 +171,11 @@ def ve(ban_ghi_gop, ra, kieu="cot", tieu_de="", truc_x="", truc_y="", ghi_gia_tr
         raise SystemExit("Khong co so do nao khop bo loc, khong ve.")
     nhans = {b["nhan"] for b in ban_ghi_gop}
     pas = {b["phuong_an"] for b in ban_ghi_gop}
-    if len(nhans) == 1 and len(pas) > 1:
+    if len({b["chi_so"] for b in ban_ghi_gop}) > 1:   # nhiều chỉ số: mỗi chỉ số một màu
+        # trục x: nhãn nếu các nhãn khác nhau (vd tháng), còn không thì phương án (vd định dạng lưu)
+        x = "nhan" if len(nhans) > 1 else "phuong_an"
+        ban_ghi_gop = [{**b, "nhan": b[x], "phuong_an": b["chi_so"]} for b in ban_ghi_gop]
+    elif len(nhans) == 1 and len(pas) > 1:
         ban_ghi_gop = [{**b, "nhan": b["phuong_an"], "phuong_an": ""} for b in ban_ghi_gop]
     phuong_an = sorted({b["phuong_an"] for b in ban_ghi_gop})
     if len(phuong_an) > len(MAU):
@@ -234,7 +238,9 @@ def ve(ban_ghi_gop, ra, kieu="cot", tieu_de="", truc_x="", truc_y="", ghi_gia_tr
         if truc_x:
             ax.set_xlabel(truc_x)
     ax.set_axisbelow(True)
-    if all(float(b["gia_tri"]).is_integer() for b in ban_ghi_gop):  # đếm file, đếm dòng: trục chỉ có số nguyên
+    if log:   # giá trị chênh nhau hàng trăm lần: trục log để cột nhỏ vẫn nhìn thấy
+        (ax.set_xscale if kieu == "ngang" else ax.set_yscale)("log")
+    if not log and all(float(b["gia_tri"]).is_integer() for b in ban_ghi_gop):  # đếm file, đếm dòng: trục chỉ có số nguyên
         from matplotlib.ticker import MaxNLocator
         (ax.xaxis if kieu == "ngang" else ax.yaxis).set_major_locator(MaxNLocator(integer=True))
     if len(phuong_an) > 1:
@@ -295,6 +301,7 @@ def main(argv=None):
     v.add_argument("--chu-thich", default="", help="dong nguon/ghi chu nho o chan hinh")
     v.add_argument("--ghi-gia-tri", action="store_true", help="ghi so tren tung cot (chi nen dung khi it cot)")
     v.add_argument("--sap-xep", choices=["nhan", "gia-tri"], default="nhan")
+    v.add_argument("--log", action="store_true", help="truc gia tri theo thang log")
 
     x = sub.add_parser("xuat-csv", help="xuat toan bo so do ra CSV (UTF-8 co BOM de Excel doc dung dau)")
     x.add_argument("--ra", default=str(GOC / "metrics" / "so_do.csv"))
@@ -313,7 +320,7 @@ def main(argv=None):
         print(f"({len(rows)} dong)")
     elif a.lenh == "ve":
         rows = gop(doc(a.file, **_bo_loc(a)), a.gop)
-        out = ve(rows, a.ra, a.kieu, a.tieu_de, a.truc_x, a.truc_y, a.ghi_gia_tri, a.sap_xep, a.chu_thich)
+        out = ve(rows, a.ra, a.kieu, a.tieu_de, a.truc_x, a.truc_y, a.ghi_gia_tri, a.sap_xep, a.chu_thich, a.log)
         print(f"Da ve {out}")
     elif a.lenh == "xuat-csv":
         rows = doc(a.file)

@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ghi_so_do import GOC, ghi  # noqa: E402
 
 VN = dict(lon_min=102.1, lat_min=8.2, lon_max=109.5, lat_max=23.4)  # giống data_check và slide 6
-S5P_TEN = re.compile(r"S5P_(OFFL|NRTI)_L2_+CO_+(\d{8})T(\d{6})_(\d{8})T(\d{6})_(\d{5})_")
+S5P_TEN = re.compile(r"S5P_(OFFL|RPRO|NRTI)_L2_+CO_+(\d{8})T(\d{6})_(\d{8})T(\d{6})_(\d{5})_")
 NGUON = {
     "s5p_offl": "Sentinel-5P CO lịch sử (OFFL, đã cắt khung VN)",
     "s5p_nrt": "Sentinel-5P CO gần thực (NRTI, nguyên file 5 phút)",
@@ -30,10 +30,11 @@ NGUON = {
 }
 
 
-def quet():
+def quet(chi_raw=False):
     """Trả về list dict: nguon, path, bytes, ngay (YYYY-MM-DD hoặc ''), thang, quy_dao."""
     files = []
-    for goc in (GOC / "data_check" / "samples", GOC / "data" / "raw" / "s5p"):
+    thu_muc = [GOC / "data" / "raw" / "s5p"] if chi_raw else [GOC / "data_check" / "samples", GOC / "data" / "raw" / "s5p"]
+    for goc in thu_muc:
         for p in sorted(goc.rglob("*.nc")) if goc.exists() else []:
             m = S5P_TEN.search(p.name)
             if not m:
@@ -41,7 +42,7 @@ def quet():
                 continue
             loai, d = m.group(1), m.group(2)
             ngay = f"{d[:4]}-{d[4:6]}-{d[6:]}"
-            files.append({"nguon": "s5p_offl" if loai == "OFFL" else "s5p_nrt", "path": p,
+            files.append({"nguon": "s5p_nrt" if loai == "NRTI" else "s5p_offl", "path": p,
                           "bytes": p.stat().st_size, "ngay": ngay, "thang": ngay[:7], "quy_dao": int(m.group(6))})
     for nguon, mau in (("firms", "*.csv"), ("open_meteo", "*.json")):
         goc = GOC / "data" / "raw" / nguon
@@ -73,9 +74,11 @@ def main():
     ap.add_argument("--giai-doan", default="00")
     ap.add_argument("--soi-diem-anh", action="store_true")
     ap.add_argument("--khong-ghi", action="store_true")
+    ap.add_argument("--chi-raw", action="store_true", help="chi quet data/raw (bo mau khao sat data_check)")
+    ap.add_argument("--thi-nghiem", default="kiem_ke_du_lieu")
     a = ap.parse_args()
-    files = quet()
-    tn = "kiem_ke_du_lieu"
+    files = quet(a.chi_raw)
+    tn = a.thi_nghiem
     so_do = []
 
     def them(chi_so, gia_tri, don_vi, phuong_an="", nhan="", ghi_chu=""):
