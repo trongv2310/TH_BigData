@@ -209,11 +209,13 @@ def main():
                                 "mo_ta": "duong bien VN (GADM 4.1); ban do phai ghi chu QD. Hoang Sa (~16,5N 112E), QD. Truong Sa (~10N 114E) thuoc Viet Nam",
                                 "nguon": "data/raw/ranh_gioi/gadm41_VNM_0.json",
                                 "kb": round((RA / "ranh_gioi_vn.geojson").stat().st_size / 1024, 1)}
-    for ten, mo_ta in (("canh_bao", "canh bao streaming (GD06), moi dong 1 o-quy dao vuot nguong P95"),
-                       ("so_do_stream", "so do tung micro-batch streaming (GD06)")):
+    for ten, mo_ta in (("canh_bao", "canh bao streaming (GD06, demo), moi dong 1 o-quy dao vuot nguong P95"),
+                       ("so_do_stream", "so do tung micro-batch streaming (GD06, demo)"),
+                       ("thi_nghiem/canh_bao", "canh bao cua 3 lan thi nghiem streaming (truong phuong_an chua co o file nay)"),
+                       ("thi_nghiem/so_do_stream", "so do tung micro-batch cua 3 lan thi nghiem (trigger_5s, trigger_30s, toi_da_5s)")):
         f = RA / "stream" / f"{ten}.jsonl"
         if f.exists():   # consumer streaming tự ghi file này; ở đây chỉ ghi vào danh mục
-            danh_muc[f"stream_{ten}"] = {"tep": [f"stream/{ten}.jsonl"], "so_dong": sum(1 for _ in open(f, encoding="utf-8")),
+            danh_muc[f"stream_{ten.replace('/', '_')}"] = {"tep": [f"stream/{ten}.jsonl"], "so_dong": sum(1 for _ in open(f, encoding="utf-8")),
                                          "cot": {}, "mo_ta": mo_ta, "nguon": "pipeline/stream/consumer_canh_bao.py",
                                          "kb": round(f.stat().st_size / 1024, 1)}
     danh_muc["_chung"] = {"cap_nhat": dt.datetime.now().astimezone().isoformat(timespec="seconds"),

@@ -69,11 +69,12 @@ def xu_ly(batch, batch_id):
           .withColumn("vuot_pct", F.round(100 * (F.col("co_tb") / F.col("nguong") - 1), 1))
           .withColumn("lat_tam", F.round(8.2 + (F.col("o_lat") + 0.5) * 0.1, 3))
           .withColumn("lon_tam", F.round(102.1 + (F.col("o_lon") + 0.5) * 0.1, 3))
-          .withColumn("batch", F.lit(batch_id)).cache())
+          .withColumn("batch", F.lit(batch_id))
+          .withColumn("gio_quet_s", F.date_format("gio_quet", "yyyy-MM-dd'T'HH:mm:ss")).cache())   # định dạng trong Spark (múi UTC)
     canh_bao = cb.collect()
     so_o = o.count()
     if canh_bao:
-        cb.drop("gui_som").write.mode("append").parquet(f"{HDFS}/stream/canh_bao")
+        cb.drop("gui_som", "gio_quet_s").write.mode("append").parquet(f"{HDFS}/stream/canh_bao")
         (cb.select(F.to_json(F.struct("qd", "o_lat", "o_lon", "lat_tam", "lon_tam", "co_tb", "nguong", "vuot_pct", "vung",
                                       F.col("gio_quet").cast("string").alias("gio_quet"))).alias("value"))
          .write.format("kafka").option("kafka.bootstrap.servers", "localhost:9092").option("topic", "co_vetinh_canh_bao").save())
@@ -81,10 +82,10 @@ def xu_ly(batch, batch_id):
     with open(APP / "canh_bao.jsonl", "a", encoding="utf-8") as f:
         for r in canh_bao:
             f.write(json.dumps({"thoi_gian_canh_bao": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(t_xong)),
-                                "gio_quet_utc": r["gio_quet"].strftime("%Y-%m-%dT%H:%M:%S"), "quy_dao": r["qd"],
+                                "gio_quet_utc": r["gio_quet_s"], "quy_dao": r["qd"],
                                 "o_lat": r["o_lat"], "o_lon": r["o_lon"], "lat_tam": r["lat_tam"], "lon_tam": r["lon_tam"],
                                 "co_tb": round(r["co_tb"], 5), "nguong": round(r["nguong"], 5), "vuot_pct": r["vuot_pct"],
-                                "so_diem": r["so_diem"], "vung": r["vung"], "batch": batch_id,
+                                "so_diem": r["so_diem"], "vung": r["vung"], "batch": batch_id, "phuong_an": a.phuong_an,
                                 "do_tre_s": round(t_xong - r["gui_som"], 2)}, ensure_ascii=False) + "\n")
     tre = d.select((F.lit(t_xong) - F.col("gui")).alias("tre")).agg(
         F.avg("tre").alias("tb"), F.expr("percentile_approx(tre, 0.95)").alias("p95"), F.max("tre").alias("max")).first()
