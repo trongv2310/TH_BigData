@@ -239,10 +239,10 @@ def ve(ban_ghi_gop, ra, kieu="cot", tieu_de="", truc_x="", truc_y="", ghi_gia_tr
         (ax.xaxis if kieu == "ngang" else ax.yaxis).set_major_locator(MaxNLocator(integer=True))
     if len(phuong_an) > 1:
         # chú giải nằm trên khung vẽ, góc phải: không bao giờ che cột
-        ax.legend(frameon=False, fontsize=8.5, labelcolor=CHU_PHU, loc="lower right", bbox_to_anchor=(1, 1.0),
-                  ncol=len(phuong_an), borderaxespad=0.3)
-    if tieu_de:
-        ax.set_title(tieu_de, loc="left", fontsize=11.5, color=CHU, pad=12)
+        ax.legend(frameon=False, fontsize=8.5, labelcolor=CHU_PHU, loc="lower left", bbox_to_anchor=(0, 1.0),
+                  ncol=len(phuong_an), borderaxespad=0.3, handlelength=1.2)
+    if tieu_de:   # có chú giải thì đẩy tiêu đề lên một dòng để chú giải nằm ngay dưới
+        ax.set_title(tieu_de, loc="left", fontsize=11.5, color=CHU, pad=30 if len(phuong_an) > 1 else 12)
     if chu_thich:
         fig.text(0.01, 0.01, chu_thich, fontsize=7.5, color=CHU_MO, ha="left", va="bottom")
     fig.tight_layout(rect=(0, 0.04 if chu_thich else 0, 1, 1))
