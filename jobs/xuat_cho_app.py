@@ -212,12 +212,19 @@ def main():
     for ten, mo_ta in (("canh_bao", "canh bao streaming (GD06, demo), moi dong 1 o-quy dao vuot nguong P95"),
                        ("so_do_stream", "so do tung micro-batch streaming (GD06, demo)"),
                        ("thi_nghiem/canh_bao", "canh bao cua 3 lan thi nghiem streaming (truong phuong_an chua co o file nay)"),
-                       ("thi_nghiem/so_do_stream", "so do tung micro-batch cua 3 lan thi nghiem (trigger_5s, trigger_30s, toi_da_5s)")):
+                       ("thi_nghiem/so_do_stream", "so do tung micro-batch cua 3 lan thi nghiem (trigger_5s, trigger_30s, toi_da_5s)"),
+                       ("thi_nghiem/vn/canh_bao", "canh bao lan thi nghiem co mat na dat lien VN (trigger_5s_vn)"),
+                       ("thi_nghiem/vn/so_do_stream", "so do micro-batch lan thi nghiem co mat na dat lien VN")):
         f = RA / "stream" / f"{ten}.jsonl"
         if f.exists():   # consumer streaming tự ghi file này; ở đây chỉ ghi vào danh mục
             danh_muc[f"stream_{ten.replace('/', '_')}"] = {"tep": [f"stream/{ten}.jsonl"], "so_dong": sum(1 for _ in open(f, encoding="utf-8")),
                                          "cot": {}, "mo_ta": mo_ta, "nguon": "pipeline/stream/consumer_canh_bao.py",
                                          "kb": round(f.stat().st_size / 1024, 1)}
+    f = RA / "stream" / "kiem_cheo_ngay.json"
+    if f.exists():
+        danh_muc["stream_kiem_cheo_ngay"] = {"tep": ["stream/kiem_cheo_ngay.json"], "so_dong": len(json.loads(f.read_text(encoding="utf-8"))),
+                                             "cot": {}, "mo_ta": "kiem cheo canh bao stream voi batch theo ngay (o dat lien VN)",
+                                             "nguon": "pipeline/jobs/kiem_cheo_stream.py", "kb": round(f.stat().st_size / 1024, 1)}
     danh_muc["_chung"] = {"cap_nhat": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
                           "tai_lieu": "docs/du-lieu-app.md", "so_do": "metrics/so_do.jsonl (app doc truc tiep)"}
     p_dm.write_text(json.dumps(danh_muc, ensure_ascii=False, indent=2), encoding="utf-8")

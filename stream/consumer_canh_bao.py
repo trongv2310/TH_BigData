@@ -25,7 +25,6 @@ sys.path.insert(0, str(GOC / "pipeline" / "tools"))
 from ghi_so_do import ghi  # noqa: E402
 
 HDFS = "hdfs://localhost:9000/co_vetinh"
-APP = GOC / "data" / "app" / "stream"
 SCHEMA = T.StructType([T.StructField("t", T.StringType()), T.StructField("qd", T.IntegerType()),
                        T.StructField("lat", T.DoubleType()), T.StructField("lon", T.DoubleType()),
                        T.StructField("co", T.DoubleType()), T.StructField("qa", T.DoubleType()),
@@ -39,14 +38,23 @@ ap.add_argument("--bat-dau", default="latest", choices=["latest", "earliest"])
 ap.add_argument("--dung-khi-ranh", type=float, default=0, help="dung sau N giay khong co du lieu moi (0 = chay mai)")
 ap.add_argument("--thi-nghiem", default="")
 ap.add_argument("--phuong-an", default="")
+ap.add_argument("--tat-ca-o", action="store_true",
+                help="canh bao ca o ngoai VN (bien, nuoc lang gieng); mac dinh chi o >= 50%% dat lien VN nhu batch")
+ap.add_argument("--ra", default=str(GOC / "data" / "app" / "stream"), help="thu muc ghi canh_bao.jsonl, so_do_stream.jsonl")
 a = ap.parse_args()
+APP = Path(a.ra)
 
 spark = SparkSession.builder.appName("co_vetinh_stream_canh_bao").config("spark.sql.shuffle.partitions", "4").getOrCreate()
 spark.sparkContext.setLogLevel("WARN")
+# ngưỡng P95 ô–tháng (GĐ05) + bảng ô lưới để biết ô nào là đất liền VN (cùng mặt nạ "ty_le_dat_vn >= 0,5" như batch GĐ04–05)
+o_luoi = (spark.read.option("header", True).option("inferSchema", True).csv(f"{HDFS}/raw/ranh_gioi/o_luoi_0.1.csv")
+          .select("o_lat", "o_lon", "ty_le_dat_vn", "tinh", "vung_trong_tam"))
 nguong = F.broadcast(spark.read.parquet(f"{HDFS}/output/nguong_p95")
-                     .select("o_lat", "o_lon", "thang_trong_nam", "nguong", "vung").cache())
+                     .select("o_lat", "o_lon", "thang_trong_nam", "nguong", "vung")
+                     .join(o_luoi, ["o_lat", "o_lon"], "left")
+                     .withColumn("trong_vn", F.coalesce(F.col("ty_le_dat_vn"), F.lit(0.0)) >= 0.5).cache())
 APP.mkdir(parents=True, exist_ok=True)
-TRANG_THAI = {"tong": 0, "canh_bao": 0, "lan_cuoi": time.time(), "batch": 0, "do_tre": []}
+TRANG_THAI = {"tong": 0, "canh_bao": 0, "canh_bao_moi_o": 0, "lan_cuoi": time.time(), "batch": 0, "do_tre": []}
 
 
 def xu_ly(batch, batch_id):
@@ -65,7 +73,9 @@ def xu_ly(batch, batch_id):
          .groupBy("qd", "o_lat", "o_lon", "thang_trong_nam")
          .agg(F.avg("co").alias("co_tb"), F.count(F.lit(1)).alias("so_diem"), F.min("thoi_gian_utc").alias("gio_quet"),
               F.min("gui").alias("gui_som")))
-    cb = (o.join(nguong, ["o_lat", "o_lon", "thang_trong_nam"]).where(F.col("co_tb") > F.col("nguong"))
+    vuot = o.join(nguong, ["o_lat", "o_lon", "thang_trong_nam"]).where(F.col("co_tb") > F.col("nguong")).cache()
+    n_vuot_moi_o = vuot.count()   # kể cả ô biển / nước láng giềng, để so trước–sau khi áp mặt nạ
+    cb = ((vuot if a.tat_ca_o else vuot.where("trong_vn"))
           .withColumn("vuot_pct", F.round(100 * (F.col("co_tb") / F.col("nguong") - 1), 1))
           .withColumn("lat_tam", F.round(8.2 + (F.col("o_lat") + 0.5) * 0.1, 3))
           .withColumn("lon_tam", F.round(102.1 + (F.col("o_lon") + 0.5) * 0.1, 3))
@@ -76,6 +86,7 @@ def xu_ly(batch, batch_id):
     if canh_bao:
         cb.drop("gui_som", "gio_quet_s").write.mode("append").parquet(f"{HDFS}/stream/canh_bao")
         (cb.select(F.to_json(F.struct("qd", "o_lat", "o_lon", "lat_tam", "lon_tam", "co_tb", "nguong", "vuot_pct", "vung",
+                                      "trong_vn", "tinh", "vung_trong_tam",
                                       F.col("gio_quet").cast("string").alias("gio_quet"))).alias("value"))
          .write.format("kafka").option("kafka.bootstrap.servers", "localhost:9092").option("topic", "co_vetinh_canh_bao").save())
     t_xong = time.time()
@@ -85,18 +96,22 @@ def xu_ly(batch, batch_id):
                                 "gio_quet_utc": r["gio_quet_s"], "quy_dao": r["qd"],
                                 "o_lat": r["o_lat"], "o_lon": r["o_lon"], "lat_tam": r["lat_tam"], "lon_tam": r["lon_tam"],
                                 "co_tb": round(r["co_tb"], 5), "nguong": round(r["nguong"], 5), "vuot_pct": r["vuot_pct"],
-                                "so_diem": r["so_diem"], "vung": r["vung"], "batch": batch_id, "phuong_an": a.phuong_an,
+                                "so_diem": r["so_diem"], "vung": r["vung"], "trong_vn": bool(r["trong_vn"]),
+                                "ty_le_dat_vn": r["ty_le_dat_vn"], "tinh": r["tinh"] or "",
+                                "vung_trong_tam": r["vung_trong_tam"] or "", "batch": batch_id, "phuong_an": a.phuong_an,
                                 "do_tre_s": round(t_xong - r["gui_som"], 2)}, ensure_ascii=False) + "\n")
     tre = d.select((F.lit(t_xong) - F.col("gui")).alias("tre")).agg(
         F.avg("tre").alias("tb"), F.expr("percentile_approx(tre, 0.95)").alias("p95"), F.max("tre").alias("max")).first()
     so_do = {"thoi_diem": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(t_xong)), "batch": batch_id,
              "trigger": a.trigger, "phuong_an": a.phuong_an, "so_ban_ghi": n, "so_o_quy_dao": so_o, "so_canh_bao": len(canh_bao),
+             "so_vuot_nguong_moi_o": n_vuot_moi_o, "chi_o_vn": not a.tat_ca_o,
              "giay_xu_ly": round(t_xong - t0, 2), "do_tre_tb_s": round(tre["tb"], 2), "do_tre_p95_s": round(tre["p95"], 2),
              "do_tre_max_s": round(tre["max"], 2)}
     with open(APP / "so_do_stream.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps(so_do, ensure_ascii=False) + "\n")
     TRANG_THAI["tong"] += n
     TRANG_THAI["canh_bao"] += len(canh_bao)
+    TRANG_THAI["canh_bao_moi_o"] += n_vuot_moi_o
     TRANG_THAI["batch"] += 1
     TRANG_THAI["do_tre"].append((n, tre["tb"], tre["p95"]))
     TRANG_THAI["lan_cuoi"] = time.time()
@@ -104,6 +119,7 @@ def xu_ly(batch, batch_id):
           f"tre TB {tre['tb']:.1f}s p95 {tre['p95']:.1f}s", flush=True)
     d.unpersist()
     cb.unpersist()
+    vuot.unpersist()
 
 
 nguon = (spark.readStream.format("kafka").option("kafka.bootstrap.servers", "localhost:9092").option("subscribe", a.topic)
@@ -124,7 +140,8 @@ if tong and a.thi_nghiem:
     print(f"KET_QUA consumer ban_ghi={tong} batch={TRANG_THAI['batch']} canh_bao={TRANG_THAI['canh_bao']} "
           f"tre_tb={tre_tb:.1f}s tre_p95_max={tre_p95:.1f}s", flush=True)
     for chi_so, gt, dv in (("consumer_ban_ghi", tong, "ban ghi"), ("so_batch", TRANG_THAI["batch"], "batch"),
-                           ("so_canh_bao", TRANG_THAI["canh_bao"], "canh bao"), ("do_tre_tb", round(tre_tb, 2), "s"),
+                           ("so_canh_bao", TRANG_THAI["canh_bao"], "canh bao"),
+                           ("so_vuot_nguong_moi_o", TRANG_THAI["canh_bao_moi_o"], "o-quy dao"), ("do_tre_tb", round(tre_tb, 2), "s"),
                            ("do_tre_p95_lon_nhat", round(tre_p95, 2), "s")):
         ghi("06", a.thi_nghiem, chi_so, gt, dv, phuong_an=a.phuong_an, ghi_chu=f"trigger {a.trigger}")
 spark.stop()

@@ -3,7 +3,7 @@
 #   bash pipeline/infra/demo_stream.sh bat         # HDFS + YARN + Kafka, consumer Spark (trigger 10 s), producer phát lại chậm, lặp
 #   bash pipeline/infra/demo_stream.sh trang_thai  # xem cảnh báo mới nhất
 #   bash pipeline/infra/demo_stream.sh tat         # dừng producer, consumer, Kafka (HDFS, YARN vẫn chạy; tắt hẳn: tat.sh)
-# Biến: THANG (tháng phát lại, mặc định 2025-03), TOC_DO (bản ghi/giây, mặc định 300).
+# Biến: THANG (tháng phát lại, mặc định 2025-03), TOC_DO (bản ghi/giây, mặc định 1000: cả tháng ~6,5 phút).
 source "$(dirname "${BASH_SOURCE[0]}")/kafka_chung.sh"
 cd "$GOC_DO_AN"
 case "${1:-}" in
@@ -13,7 +13,7 @@ case "${1:-}" in
     setsid nohup bash pipeline/infra/spark_nop.sh pipeline/stream/consumer_canh_bao.py --trigger "10 seconds" \
       --bat-dau latest --phuong-an demo > /tmp/co_vetinh_demo_consumer.log 2>&1 < /dev/null &
     cho_dong /tmp/co_vetinh_demo_consumer.log STREAM_SAN_SANG 240 || { echo "!! consumer chua len, xem /tmp/co_vetinh_demo_consumer.log"; exit 1; }
-    setsid nohup python3 pipeline/stream/producer_phat_lai.py --thang "${THANG:-2025-03}" --toc-do "${TOC_DO:-300}" --lap \
+    setsid nohup python3 pipeline/stream/producer_phat_lai.py --thang "${THANG:-2025-03}" --toc-do "${TOC_DO:-1000}" --lap \
       > /tmp/co_vetinh_demo_producer.log 2>&1 < /dev/null &
     echo "Demo đang chạy. Cảnh báo: data/app/stream/canh_bao.jsonl; số đo: data/app/stream/so_do_stream.jsonl"
     echo "YARN UI http://localhost:8088 · Spark UI http://localhost:4040 · log /tmp/co_vetinh_demo_*.log" ;;
