@@ -41,6 +41,23 @@ class ProjectApi(unittest.TestCase):
         self.assertTrue(start["chart"])
         self.assertEqual(self.client.get("/api/metrics/rows?size=201").status_code, 422)
 
+    def test_metric_summary_and_flow(self):
+        catalog = self.client.get("/api/metrics/catalog").json()
+        if not catalog["count"]:
+            self.skipTest("Cần tệp số đo của đồ án.")
+        self.assertEqual(catalog["metric_terms"]["thoi_gian_q2"][0], "Thời gian truy vấn Q2")
+        self.assertEqual(catalog["option_terms"]["csv_gzip"][0], "CSV + gzip")
+        self.assertEqual(catalog["flow"][0]["volume"]["source"], "metrics/so_do.jsonl")
+        params = {"stage": "03", "experiment": "dinh_dang", "metric": "thoi_gian_q2", "search": "CSV + gzip"}
+        aggregated = self.client.get("/api/metrics/rows", params={**params, "view": "summary"}).json()
+        raw = self.client.get("/api/metrics/rows", params=params).json()["rows"]
+        self.assertEqual(aggregated["total"], 1)
+        row = aggregated["rows"][0]
+        values = [entry["gia_tri"] for entry in raw]
+        self.assertEqual(row["count"], len(values))
+        self.assertAlmostEqual(row["mean"], sum(values) / len(values))
+        self.assertEqual((row["minimum"], row["maximum"]), (min(values), max(values)))
+
     def test_real_day_month_and_cell(self):
         catalog = self.client.get("/api/map/catalog").json()
         if not catalog["has_cells"] or not catalog["has_fires"]:

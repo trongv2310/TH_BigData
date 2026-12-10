@@ -10,7 +10,9 @@ const priorities = [
   ['04', 'shuffle_partitions', 'thoi_gian_job', 'Partitions & AQE'],
   ['04', 'so_executor', 'thoi_gian_job', 'Spark executors'],
 ];
-const unitLabels = {'dong': 'dòng', 'diem anh': 'điểm ảnh', 'diem chay': 'điểm cháy', 'ngay': 'ngày', 'o': 'ô', 'mol/m2': 'mol/m²'};
+const unitLabels = {'dong': 'dòng', 'file': 'tệp', 'diem anh': 'điểm ảnh', 'diem chay': 'điểm cháy',
+  'ngay': 'ngày', 'o': 'ô', 'mol/m2': 'mol/m²', 'ban ghi': 'bản ghi', 'ban ghi/s': 'bản ghi/s',
+  'canh bao': 'cảnh báo', 'o-ngay': 'ô–ngày', 'o-thang': 'ô–tháng', 'cum': 'cụm'};
 
 function label(experiment, evidence) {
   const details = evidence[experiment];
@@ -23,7 +25,8 @@ const groupedMetrics = (groups, stage) => {
   if (stage) return groups[stage] || {};
   return Object.assign({}, ...Object.values(groups));
 };
-const option = (value, label) => '<option value="' + e(value) + '">' + e(label) + '</option>';
+const option = (value, label, tip = '') => '<option value="' + e(value) + '"' +
+  (tip ? ' title="' + e(tip) + '"' : '') + '>' + e(label) + '</option>';
 
 function fiveV(kpi) {
   const volume = kpi.rows ? number(kpi.rows.gia_tri) + ' dòng CO trước lọc QA.' : 'Quỹ đạo, số dòng và dung lượng.';
@@ -37,22 +40,58 @@ function fiveV(kpi) {
       '<a class="v-item" href="#' + href + '"><strong>' + name + '</strong><p>' + e(definition) + '</p></a>').join('') + '</div>';
 }
 
+function glossary(terms, key) {
+  if (!key) return ['—', ''];
+  return terms[key] || [pretty(key), 'Mã gốc trong số đo: ' + key];
+}
+
+function term(terms, key) {
+  const [name, tip] = glossary(terms, key);
+  return tip ? '<abbr class="metric-term" title="' + e(tip) + '" tabindex="0" aria-label="' + e(name + '. ' + tip) +
+    '">' + e(name) + '</abbr>' : e(name);
+}
+
+function scope(terms, key) {
+  return Object.hasOwn(terms, key) ? term(terms, key) : e(key);
+}
+
+function dataFlow(items) {
+  const show = (measure, digits) => {
+    if (!measure) return '<span class="muted" title="Chưa có số đo">—</span>';
+    return '<span title="' + e(measure.source) + '">' + number(measure.value, digits) + ' ' +
+      e(unitLabels[measure.unit] || measure.unit) + '</span>';
+  };
+  return '<ol class="flow-list">' +
+    items.map(item => '<li><div><h3>' + e(item.title) + '</h3><p>' + e(item.detail) + '</p></div>' +
+      '<strong>' + show(item.volume, 1) + '</strong><small>' + show(item.count, 0) + '</small></li>').join('') + '</ol>';
+}
+
+function pager(name, label) {
+  return '<div class="pagination" id="' + name + '-pager" hidden><span class="small muted" data-page-label></span>' +
+    '<div><button class="button" type="button" data-prev aria-label="' + label + ' trước">Trước</button>' +
+    '<button class="button" type="button" data-next aria-label="' + label + ' sau">Sau</button></div></div>';
+}
+
 export async function metrics(main, query, signal) {
   const [data, project] = await Promise.all([get('metrics/catalog', signal), get('overview', signal)]);
   if (signal.aborted) return;
+  const metricTerms = data.metric_terms;
+  const optionTerms = data.option_terms;
   main.innerHTML = heading('Hệ thống Big Data', 'Lưu trữ, xử lý phân tán và toàn bộ số đo của đồ án',
     '<span class="time-chip">' + icon('stack', 15) + ' ' + number(data.count) + ' số đo</span>') +
     '<div class="stack"><section class="card">' + cardHead('5V của dữ liệu') + fiveV(project.kpi) + '</section>' +
+    '<section class="card">' + cardHead('Dòng chảy dữ liệu') + dataFlow(data.flow) + '</section>' +
     '<section class="card">' + cardHead('Thí nghiệm và số đo', '', '<a class="button" href="#nhat-ky">Mở nhật ký</a>') +
     '<div class="tile-list" id="shortcuts">' + priorities.map(([stage, experiment, metric, title]) =>
       '<button type="button" class="button" data-test="' + stage + '/' + experiment + '/' + metric + '">' + title + '</button>').join('') +
     '</div><div class="controls"><label class="field"><span>Giai đoạn</span><select id="stage-filter"></select></label>' +
     '<label class="field"><span>Thí nghiệm</span><select id="experiment-filter"></select></label>' +
     '<label class="field"><span>Chỉ số</span><select id="metric-filter"></select></label>' +
-    '<label class="field wide"><span>Tìm trong phương án, nhãn và ghi chú</span><input id="metric-search" type="search" maxlength="150" placeholder="Ví dụ · parquet_zstd"></label></div>' +
-    '<div id="metric-context"></div><div id="metric-chart"></div><div id="metric-grid" aria-live="polite"></div>' +
-    '<div class="pagination"><span class="small muted" id="page-label"></span><div><button class="button" type="button" id="previous-page">Trước</button>' +
-    '<button class="button" type="button" id="next-page">Sau</button></div></div></section></div>';
+    '<label class="field wide"><span>Tìm số đo</span><input id="metric-search" type="search" maxlength="150" placeholder="Ví dụ · Parquet + zstd"></label></div>' +
+    '<div id="metric-grid" aria-live="polite"></div>' + pager('summary', 'Trang tổng hợp') +
+    '<div id="metric-chart"></div><div id="metric-context"></div>' +
+    '<details class="disclosure" id="raw-details"><summary>Xem từng lần đo</summary><div id="raw-grid" aria-live="polite"></div>' +
+    pager('raw', 'Trang từng lần đo') + '</details></section></div>';
 
   const stageNode = main.querySelector('#stage-filter');
   const expNode = main.querySelector('#experiment-filter');
@@ -60,14 +99,16 @@ export async function metrics(main, query, signal) {
   const search = main.querySelector('#metric-search');
   const context = main.querySelector('#metric-context');
   const chart = main.querySelector('#metric-chart');
-  const grid = main.querySelector('#metric-grid');
-  const previous = main.querySelector('#previous-page');
-  const next = main.querySelector('#next-page');
-  const pageLabel = main.querySelector('#page-label');
-  let page = 1;
-  let request;
+  const rawDetails = main.querySelector('#raw-details');
+  const views = {
+    summary: {node: main.querySelector('#metric-grid'), pager: main.querySelector('#summary-pager'), page: 1, size: 8},
+    raw: {node: main.querySelector('#raw-grid'), pager: main.querySelector('#raw-pager'), page: 1, size: 15},
+  };
   let timer;
-  signal.addEventListener('abort', () => { request?.abort(); clearTimeout(timer); }, {once: true});
+  signal.addEventListener('abort', () => {
+    for (const view of Object.values(views)) view.request?.abort();
+    clearTimeout(timer);
+  }, {once: true});
 
   const stages = [...new Set([...Object.keys(data.stages), ...Object.keys(data.groups)])].sort();
   stageNode.innerHTML = option('', 'Tất cả giai đoạn') + stages.map(key => option(key, 'GĐ' + key + ' · ' + (data.stages[key] || key))).join('');
@@ -83,63 +124,117 @@ export async function metrics(main, query, signal) {
     const choices = experiment ? Object.keys(experimentMetrics)
       : [...new Set(Object.values(group).flatMap(items => Object.keys(items)))];
     if (metric && !choices.includes(metric)) choices.push(metric);
-    metricNode.innerHTML = option('', 'Tất cả chỉ số') + choices.sort().map(key => option(key, pretty(key))).join('');
+    metricNode.innerHTML = option('', 'Tất cả chỉ số') + choices.map(key => [key, ...glossary(metricTerms, key)])
+      .sort((a, b) => a[1].localeCompare(b[1], 'vi')).map(([key, name, tip]) => option(key, name, tip)).join('');
     metricNode.value = metric;
   }
 
-  async function update() {
-    request?.abort();
-    request = new AbortController();
-    const local = request.signal;
+  function showEvidence(stage, experiment) {
+    if (!experiment) { context.innerHTML = ''; return; }
+    const detail = data.evidence[experiment];
+    context.innerHTML = '<details class="disclosure"><summary>Đối chiếu thí nghiệm</summary><div class="note"><b>' +
+      e(label(experiment, data.evidence)) + '</b>' + (detail?.[1] ? '<br>' + e(detail[1]) : '') +
+      (detail?.[2] ? '<br><span>Kỳ vọng · ' + e(detail[2]) + '</span>' : '') +
+      (detail?.[3] ? '<br><span>Kết quả · ' + e(detail[3]) + '</span>' : '') +
+      (detail?.[4] ? '<br><span class="badge ' + statusClass(detail[4]) + '">' + e(detail[4]) + '</span>' : '') +
+      (stage ? ' <a href="#nhat-ky?stage=' + e(stage) + '&section=e">Nhật ký GĐ' + e(stage) + '</a>' : '') + '</div></details>';
+  }
+
+  function showChart(rows, selected) {
+    chart.innerHTML = rows.length > 1 ? '<details class="disclosure"><summary>Biểu đồ so sánh</summary><div>' +
+      '<p class="series-legend">' + term(metricTerms, selected) + '</p>' +
+      bars(rows.map(row => ({
+        name: [glossary(optionTerms, row.phuong_an)[0], row.nhan && (optionTerms[row.nhan]?.[0] || row.nhan)].filter(Boolean).join(' · '),
+        unit: unitLabels[row.don_vi] || row.don_vi, value: row.mean,
+        note: 'Trung bình ' + row.count + ' lượt đo',
+      })), 4) + '</div></details>' : '';
+  }
+
+  function cells(row, stage, experiment, metric) {
+    const optionLabel = row.phuong_an ? term(optionTerms, row.phuong_an) : '';
+    const sampleLabel = row.nhan ? scope(optionTerms, row.nhan) : '';
+    return [
+      ...(stage ? [] : ['<a href="#nhat-ky?stage=' + e(row.giai_doan) + '">' + e(row.giai_doan) + '</a>']),
+      ...(metric && experiment ? [] : ['<b>' + term(metricTerms, row.chi_so) + '</b>' + (experiment ? '' :
+        '<br><small class="muted">' + e(label(row.thi_nghiem, data.evidence)) + '</small>')]),
+      optionLabel && sampleLabel ? optionLabel + '<br><small class="muted">' + sampleLabel + '</small>' :
+        optionLabel || sampleLabel || '—',
+    ];
+  }
+
+  const display = value => e(typeof value === 'number' ? number(value, 8) : value ?? '—');
+  const displayMean = row => row.mean === null ? display(row.latest) :
+    '<span title="' + display(row.mean) + '">' + number(row.mean, Math.abs(row.mean) < .001 ? 8 : 4) + '</span>';
+
+  async function update(name) {
+    const view = views[name];
+    const summary = name === 'summary';
+    view.request?.abort();
+    view.request = new AbortController();
+    const local = view.request.signal;
     const stage = stageNode.value;
     const experiment = expNode.value;
-    const selected = metricNode.value;
-    const detail = data.evidence[experiment];
-    const href = '#nhat-ky?stage=' + e(stage) + '&section=e';
-    chart.innerHTML = '';
-    context.innerHTML = experiment ? '<div class="note"><b>' + e(label(experiment, data.evidence)) +
-      '</b>' + (detail?.[1] ? '<br>' + e(detail[1]) : '') +
-      ((detail?.[2] || detail?.[3]) ? '<br>' +
-        (detail[2] ? '<span>Kỳ vọng · ' + e(detail[2]) + '</span>' : '') +
-        (detail[3] ? '<br><span>Kết quả · ' + e(detail[3]) + '</span>' : '') : '') +
-      (detail?.[4] ? '<br><span class="badge ' + statusClass(detail[4]) + '">' + e(detail[4]) + '</span>' :
-        '<br><span class="small">Xem bảng kết quả bên dưới và đối chiếu trong nhật ký khi có.</span>') +
-      (stage ? ' <a href="' + href + '">Đối chiếu nhật ký GĐ' + e(stage) + '</a>' : '') + '</div><div class="spacer"></div>' : '';
-    grid.innerHTML = empty('Đang lọc số đo');
-    previous.disabled = next.disabled = true;
-    const params = new URLSearchParams({stage, experiment, metric: selected, search: search.value.trim(), page, size: 30});
+    const metric = metricNode.value;
+    metricNode.title = glossary(metricTerms, metric)[1];
+    if (summary) showEvidence(stage, experiment);
+    view.node.innerHTML = empty('Đang lọc số đo');
+    view.pager.hidden = true;
+    const params = new URLSearchParams({stage, experiment, metric, search: search.value.trim(), page: view.page, size: view.size, view: name});
     try {
       const result = await get('metrics/rows?' + params, local);
       if (local.aborted || signal.aborted) return;
-      if (result.chart.length > 1) {
-        chart.innerHTML = '<details class="disclosure" open><summary>So sánh ' + e(pretty(selected).toLocaleLowerCase('vi')) +
-          '</summary><div>' + bars(result.chart.map(row => ({...row, unit: unitLabels[row.unit] || row.unit,
-            note: 'Trung bình ' + row.n + ' số đo trong bộ lọc'})), 4) + '</div>' +
-          '<p class="card-foot">Trung bình các dòng cùng phương án và nhãn. Mở ghi chú để xem phạm vi từng phép đo.</p></details><div class="spacer"></div>';
-      }
-      grid.innerHTML = result.rows.length
-        ? table(['GĐ', 'Thí nghiệm / chỉ số', 'Phương án / nhãn', 'Giá trị', 'Lần chạy'], result.rows.map(row => [
-          '<a href="#nhat-ky?stage=' + e(row.giai_doan) + '">' + e(row.giai_doan) + '</a>',
-          '<b>' + e(pretty(row.chi_so)) + '</b><br><small class="muted">' + e(label(row.thi_nghiem, data.evidence)) + '</small>',
-          e([row.phuong_an, row.nhan].filter(Boolean).join(' · ') || '—'),
-          '<b>' + e(typeof row.gia_tri === 'number' ? number(row.gia_tri, 8) : row.gia_tri) + '</b> ' +
-            '<span class="muted">' + e(unitLabels[row.don_vi] || row.don_vi) + '</span>',
-          '<details><summary>' + e(timeLabel(row.thoi_diem)) + '</summary><small class="mono">' +
-            e(row.lan_chay) + '</small><p>' + e(row.ghi_chu || 'Không có ghi chú cho dòng này.') + '</p></details>',
-        ])) : empty('Không có số đo trong bộ lọc', experiment ? 'Các số đo sẽ hiện khi được ghi vào tệp nguồn.' : 'Thay bộ lọc để xem dữ liệu.');
-      const pages = Math.max(1, Math.ceil(result.total / 30));
-      pageLabel.textContent = number(result.total) + ' dòng · Trang ' + number(page) + '/' + number(pages);
-      previous.disabled = page <= 1;
-      next.disabled = page >= pages;
-    } catch (error) { if (!local.aborted) grid.innerHTML = empty('Không lọc được số đo', error.message, 'error'); }
+      if (summary) showChart(result.chart, metric);
+      const valueHeaders = summary ? ['Trung bình', 'Min–max', 'Lượt đo'] : ['Giá trị', 'Lần chạy'];
+      const headers = [...(stage ? [] : ['GĐ']), ...(metric && experiment ? [] : ['Chỉ số']),
+        'Phương án / nhãn', ...valueHeaders];
+      view.node.innerHTML = result.rows.length
+        ? table(headers, result.rows.map(row => {
+          const unit = ' <small class="muted">' + e(unitLabels[row.don_vi] || row.don_vi) + '</small>';
+          if (summary) return [...cells(row, stage, experiment, metric),
+            '<b>' + displayMean(row) + '</b>' + unit,
+            row.minimum === null ? '—' : row.minimum === row.maximum ? display(row.minimum) :
+              display(row.minimum) + ' – ' + display(row.maximum),
+            number(row.count)];
+          return [...cells(row, stage, experiment, metric), '<b>' + display(row.gia_tri) + '</b>' + unit,
+            '<details><summary>' + e(timeLabel(row.thoi_diem)) + '</summary><small class="mono">' +
+            e(row.lan_chay) + '</small><p>' + e(row.ghi_chu || 'Không có ghi chú cho dòng này.') + '</p></details>'];
+        }))
+        : empty('Không có số đo trong bộ lọc', experiment ? 'Các số đo sẽ hiện khi được ghi vào tệp nguồn.' : 'Thay bộ lọc để xem dữ liệu.');
+      const pages = Math.max(1, Math.ceil(result.total / view.size));
+      view.pager.hidden = !result.total;
+      view.pager.querySelector('[data-page-label]').textContent = summary
+        ? number(result.total) + ' nhóm · ' + number(result.measurements) + ' lượt đo · ' + view.page + '/' + pages
+        : number(result.total) + ' lượt đo · ' + view.page + '/' + pages;
+      view.pager.querySelector('[data-prev]').disabled = view.page <= 1;
+      view.pager.querySelector('[data-next]').disabled = view.page >= pages;
+    } catch (error) {
+      if (!local.aborted) view.node.innerHTML = empty('Không lọc được số đo', error.message, 'error');
+    }
   }
-  const firstPage = () => { page = 1; update(); };
+
+  function firstPage() {
+    clearTimeout(timer);
+    chart.innerHTML = '';
+    views.summary.page = views.raw.page = 1;
+    update('summary');
+    if (rawDetails.open) update('raw');
+  }
+  for (const [name, view] of Object.entries(views)) {
+    view.pager.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      view.page += button.hasAttribute('data-next') ? 1 : -1;
+      update(name);
+    });
+  }
+  rawDetails.addEventListener('toggle', () => {
+    if (rawDetails.open) update('raw');
+    else views.raw.request?.abort();
+  });
   stageNode.addEventListener('change', () => { setFilters(stageNode.value); firstPage(); });
   expNode.addEventListener('change', () => { setFilters(stageNode.value, expNode.value); firstPage(); });
   metricNode.addEventListener('change', firstPage);
   search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(firstPage, 180); });
-  previous.addEventListener('click', () => { page--; update(); });
-  next.addEventListener('click', () => { page++; update(); });
   main.querySelector('#shortcuts').addEventListener('click', event => {
     const button = event.target.closest('[data-test]');
     if (!button) return;
@@ -147,9 +242,8 @@ export async function metrics(main, query, signal) {
     firstPage();
   });
   setFilters(query.get('stage') || '', query.get('experiment') || '', query.get('metric') || '');
-  await update();
+  await update('summary');
 }
-
 export async function journal(main, query, signal) {
   const docs = await get('journal', signal);
   if (signal.aborted) return;

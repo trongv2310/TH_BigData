@@ -72,16 +72,29 @@ def interactions(page, base):
 
     page.goto(base + "/#he-thong")
     expect(page.locator("#metric-grid table")).to_be_visible()
+    expect(page.get_by_role("heading", name="Dòng chảy dữ liệu")).to_be_visible()
     page.get_by_role("button", name="Định dạng & nén", exact=True).click()
+    expect(page.locator("#metric-grid table tbody tr")).to_have_count(7)
+    expect(page.locator("#metric-filter")).to_have_attribute(
+        "title", "Lọc QA > 0,5 rồi tính cột CO trung bình theo tháng.")
+    expect(page.locator("#metric-grid abbr").filter(has_text="CSV + gzip")).to_have_attribute(
+        "title", "Lưu CSV với bộ nén gzip.")
+    expect(page.locator("#raw-grid table")).to_have_count(0)
+    page.get_by_text("Biểu đồ so sánh", exact=True).click()
     expect(page.locator("#metric-chart .bar-row")).to_have_count(7)
-    expect(page.locator("#metric-grid table tbody tr")).to_have_count(21)
-    page.get_by_role("searchbox").fill("parquet_zstd")
-    expect(page.locator("#metric-grid table tbody tr")).to_have_count(3)
+    page.get_by_text("Xem từng lần đo", exact=True).click()
+    expect(page.locator("#raw-grid table tbody tr")).to_have_count(15)
+    page.get_by_role("searchbox").fill("Parquet + zstd")
+    expect(page.locator("#metric-grid table tbody tr")).to_have_count(1)
+    expect(page.locator("#raw-grid table tbody tr")).to_have_count(3)
     page.get_by_role("searchbox").fill("")
     page.locator("#stage-filter").select_option("02")
-    expect(page.locator("#metric-grid table tbody tr")).to_have_count(30)
-    page.get_by_role("button", name="Sau", exact=True).click()
-    expect(page.locator("#page-label")).to_contain_text("Trang 2/")
+    expect(page.locator("#metric-grid table tbody tr")).to_have_count(8)
+    page.get_by_role("button", name="Trang tổng hợp sau").click()
+    expect(page.locator("#summary-pager")).to_contain_text(" · 2/")
+    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+    assert page.evaluate("window.scrollY") > 0
+    assert abs(page.locator("#sidebar").bounding_box()["y"]) <= 1
 
     page.goto(base + "/#nhat-ky?stage=04")
     expect(page.locator(".journal-body img").first).to_be_attached()
@@ -90,7 +103,7 @@ def interactions(page, base):
     expect(page.locator(".journal-body h1")).to_contain_text("QD-app-01")
 
 
-def run(base):
+def run(base, selected_pages):
     output = ROOT / "docs" / "screenshots"
     output.mkdir(parents=True, exist_ok=True)
     screenshots = []
@@ -117,6 +130,8 @@ def run(base):
                     page.locator('#nav a[href="#ban-do"]').click()
                     expect(page.locator("#menu")).to_have_attribute("aria-expanded", "false")
                 for route, (title, marker) in PAGES.items():
+                    if route not in selected_pages:
+                        continue
                     start = perf_counter()
                     if route == "tong-quan":
                         page.goto(base + "/#tong-quan", wait_until="domcontentloaded")
@@ -149,11 +164,14 @@ def run(base):
             page.close()
         browser.close()
     assert not failures, failures
-    print(f"{len(screenshots)} ảnh. Tổng quan desktop từ điều hướng đến bản đồ: "
-          f"trung vị {median(load_times):.2f} giây, {len(load_times)} lần.")
+    print(f"{len(screenshots)} ảnh.")
+    if load_times:
+        print(f"Tổng quan desktop tới lúc hiện bản đồ: trung vị {median(load_times):.2f} giây, {len(load_times)} lần.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8765")
-    run(parser.parse_args().url.rstrip("/"))
+    parser.add_argument("--pages", nargs="+", choices=PAGES, default=list(PAGES))
+    options = parser.parse_args()
+    run(options.url.rstrip("/"), options.pages)

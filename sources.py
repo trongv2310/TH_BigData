@@ -7,19 +7,21 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from itertools import islice
-from statistics import correlation
+from statistics import correlation, fmean
 
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.dataset as ds
 
 from experiments import EVIDENCE, STAGES
+from metric_labels import METRIC_TERMS, OPTION_TERMS
 
 GRID_LAT = 8.2
 GRID_LON = 102.1
 GRID_STEP = 0.1
 GRID_SIZE = (152, 74)
 META_FIELDS = ("giai_doan", "thi_nghiem", "chi_so", "phuong_an", "nhan", "ghi_chu", "lan_chay", "don_vi")
+METRIC_GROUP_FIELDS = ("giai_doan", "thi_nghiem", "chi_so", "phuong_an", "nhan", "don_vi")
 
 
 def read_csv(path):
@@ -425,29 +427,90 @@ class Sources:
         rows = self.numbers()
         for row in rows:
             group[row["giai_doan"]][row["thi_nghiem"]][row["chi_so"]] += 1
-        return {"count": len(rows), "groups": group, "evidence": EVIDENCE, "stages": STAGES}
+        return {"count": len(rows), "groups": group, "evidence": EVIDENCE, "stages": STAGES,
+                "metric_terms": METRIC_TERMS, "option_terms": OPTION_TERMS,
+                "flow": self.data_flow(rows)}
 
-    def metric_rows(self, stage, experiment, metric, search, page, size):
+    def data_flow(self, metrics):
+        def metric(stage, names, experiment=None, option=None, dataset=None):
+            return next((
+                {"value": row["gia_tri"], "unit": row["don_vi"], "source": "metrics/so_do.jsonl"}
+                for row in metrics
+                if row["giai_doan"] == stage and row["chi_so"] in names
+                and (experiment is None or row["thi_nghiem"] == experiment)
+                and (option is None or row["phuong_an"] == option)
+                and (dataset is None or dataset in (row["nhan"], row["phuong_an"]))
+            ), None)
+
+        manifest = self.data / "danh_muc.json"
+        try:
+            exports = json.loads(manifest.read_text(encoding="utf-8-sig"))
+        except (FileNotFoundError, json.JSONDecodeError):
+            exports = {}
+
+        def exported(dataset, field, unit, divisor=1):
+            value = exports.get(dataset, {}).get(field)
+            if isinstance(value, (int, float)):
+                return {"value": value / divisor, "unit": unit, "source": "data/app/danh_muc.json"}
+            return None
+
+        return [
+            {"title": "Thô .nc", "detail": "Sentinel-5P đã cắt khung",
+             "volume": metric("03", {"dung_luong"}, "tong_ket_luu_tru", "tho", "s5p_co"),
+             "count": metric("02", {"so_file"}, "tong_ket_s5p")},
+            {"title": "Parquet trên HDFS", "detail": "s5p_co · nén zstd",
+             "volume": metric("03", {"dung_luong"}, "tong_ket_luu_tru", "parquet_zstd", "s5p_co"),
+             "count": metric("04", {"so_dong_vao"}, "tao_o_ngay", "qa_0_5")},
+            {"title": "Bảng ô–ngày", "detail": "o_ngay · QA > 0,5",
+             "volume": metric("04", {"dung_luong", "dung_luong_bang"}, dataset="o_ngay")
+             or exported("o_ngay", "kb", "MiB", 1024),
+             "count": metric("04", {"so_dong_o_ngay"}, "tao_o_ngay", "qa_0_5")},
+            {"title": "Bảng app", "detail": "CO theo tháng × vùng",
+             "volume": metric("07", {"dung_luong", "dung_luong_xuat"}, dataset="co_thang_vung")
+             or exported("co_thang_vung", "kb", "KiB"),
+             "count": metric("07", {"so_dong", "so_dong_xuat"}, dataset="co_thang_vung")
+             or exported("co_thang_vung", "so_dong", "dong")},
+        ]
+
+    def metric_rows(self, stage, experiment, metric, search, page, size, view="raw"):
         rows = self.numbers()
         search = search.casefold().strip()
         filtered = [row for row in rows
                     if (not stage or row["giai_doan"] == stage)
                     and (not experiment or row["thi_nghiem"] == experiment)
                     and (not metric or row["chi_so"] == metric)
-                    and (not search or search in " ".join(str(row.get(key, "")) for key in META_FIELDS).casefold())]
-        chart = {}
-        if experiment and metric:
+                    and (not search or search in self.metric_search_text(row))]
+        groups = []
+        if view == "summary" or (experiment and metric):
+            buckets = defaultdict(list)
             for row in filtered:
-                value = row["gia_tri"]
-                if not isinstance(value, (int, float)) or isinstance(value, bool):
-                    continue
-                option = " · ".join(filter(None, (row["nhan"], row["phuong_an"]))) or "Kết quả"
-                bucket = chart.setdefault((option, row["don_vi"]), [0, 0])
-                bucket[0] += value
-                bucket[1] += 1
-        return {"rows": filtered[(page - 1) * size:page * size], "total": len(filtered),
-                "chart": [{"name": key[0], "unit": key[1], "value": val[0] / val[1], "n": val[1]}
-                          for key, val in sorted(chart.items())] if len(chart) <= 25 else []}
+                buckets[tuple(row[key] for key in METRIC_GROUP_FIELDS)].append(row["gia_tri"])
+            for key, values in buckets.items():
+                numeric_values = [value for value in values
+                                  if isinstance(value, (int, float)) and not isinstance(value, bool)]
+                group = dict(zip(METRIC_GROUP_FIELDS, key))
+                group.update(mean=fmean(numeric_values) if numeric_values else None,
+                             minimum=min(numeric_values, default=None),
+                             maximum=max(numeric_values, default=None), count=len(values), latest=values[0])
+                groups.append(group)
+        chart = [group for group in groups if group["mean"] is not None] if experiment and metric else []
+        if len(chart) > 25 or len({group["don_vi"] for group in chart}) > 1:
+            chart = []
+        chart = [
+            {**row, "name": " · ".join(filter(None, (row["nhan"], row["phuong_an"]))) or "Kết quả",
+             "unit": row["don_vi"], "value": row["mean"], "n": row["count"]}
+            for row in sorted(chart, key=lambda row: (row["nhan"], row["phuong_an"]))
+        ]
+        result = groups if view == "summary" else filtered
+        return {"rows": result[(page - 1) * size:page * size], "total": len(result),
+                "measurements": len(filtered), "chart": chart}
+
+    @staticmethod
+    def metric_search_text(row):
+        labels = (METRIC_TERMS.get(row["chi_so"], ("",))[0],
+                  OPTION_TERMS.get(row["phuong_an"], ("",))[0],
+                  OPTION_TERMS.get(row["nhan"], ("",))[0])
+        return " ".join((*labels, *(str(row.get(key, "")) for key in META_FIELDS))).casefold()
 
     def journal(self):
         docs = []

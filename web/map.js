@@ -78,13 +78,25 @@ export function attachMap(container, boundary, onCell, paintedColors = null) {
     ctx.lineWidth = .65;
     ctx.font = '10px system-ui';
     ctx.setLineDash([3, 5]);
+    const axisGutter = 7;
+    let priorLabelEnd = 0;
     for (let lon = 96; lon <= 126; lon += 2) {
-      ctx.beginPath(); ctx.moveTo(x(lon), 0); ctx.lineTo(x(lon), height); ctx.stroke();
-      ctx.fillText(lon + '°Đ', x(lon) + 3, height - 22);
+      const position = x(lon);
+      if (position < 0 || position > width) continue;
+      ctx.beginPath(); ctx.moveTo(position, 0); ctx.lineTo(position, height); ctx.stroke();
+      const longitudeLabel = lon + '°Đ';
+      const labelWidth = ctx.measureText(longitudeLabel).width;
+      const left = Math.max(axisGutter, Math.min(position - labelWidth / 2, width - labelWidth - axisGutter));
+      if (left >= priorLabelEnd + axisGutter) {
+        ctx.fillText(longitudeLabel, left, height - 32);
+        priorLabelEnd = left + labelWidth;
+      }
     }
     for (let lat = 2; lat <= 30; lat += 2) {
-      ctx.beginPath(); ctx.moveTo(0, y(lat)); ctx.lineTo(width, y(lat)); ctx.stroke();
-      ctx.fillText(lat + '°B', 6, y(lat) - 4);
+      const position = y(lat);
+      if (position < 0 || position > height) continue;
+      ctx.beginPath(); ctx.moveTo(0, position); ctx.lineTo(width, position); ctx.stroke();
+      if (position >= 15 && position <= height - 44) ctx.fillText(lat + '°B', axisGutter, position - 4);
     }
     ctx.setLineDash([]);
     const path = new Path2D();

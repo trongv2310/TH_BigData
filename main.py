@@ -87,12 +87,13 @@ def create_app(sources=None):
         params = request.query_params
         try:
             page, size = int(params.get("page", 1)), int(params.get("size", 30))
-            if not (page >= 1 and 1 <= size <= 200):
+            view = params.get("view", "raw")
+            if not (page >= 1 and 1 <= size <= 200 and view in {"raw", "summary"}):
                 raise ValueError
         except ValueError as error:
             raise HTTPException(422, "Trang hoặc số dòng trên trang không hợp lệ.") from error
         return result(source.metric_rows, params.get("stage", ""), params.get("experiment", ""),
-                      params.get("metric", ""), params.get("search", "")[:150], page, size)
+                      params.get("metric", ""), params.get("search", "")[:150], page, size, view)
 
     def journal(request):
         return result(source.journal)
