@@ -1,0 +1,428 @@
+import {bars, lineChart, scatter} from './charts.js';
+import {attachMap, getBoundary, legend, mapMarkup} from './map.js';
+import {
+  cardHead, dateLabel, empty, escapeHtml as e, figures, get, heading, icon,
+  kpi, number, segment, sourceTable, table, timeLabel, wireSegment,
+} from './ui.js';
+
+const statusLabels = {done: 'Đã xong', active: 'Đang làm', pending: 'Chưa ghi nhận'};
+const periods = [['day', 'Ngày'], ['month', 'Tháng']];
+const trendRegions = ['TP.HCM', 'Cả nước'];
+
+function connectMap(host, boundary, signal, onCell, colors) {
+  const map = attachMap(host, boundary, onCell, colors);
+  window.addEventListener('co-theme', map.render, {signal});
+  signal.addEventListener('abort', map.destroy, {once: true});
+  return map;
+}
+
+export async function overview(main, query, signal) {
+  const data = await get('overview', signal);
+  if (signal.aborted) return;
+  const values = data.kpi;
+  const val = name => values[name]?.gia_tri;
+  const storage = val('raw') == null || val('parquet') == null ? '—' : number(val('raw'), 1) + ' → ' + number(val('parquet'), 1);
+  const range = data.span.length ? data.span.map(d => d.slice(0, 4)).filter((y, i, a) => a.indexOf(y) === i).join('–') : '—';
+  const coverage = values.coverage ? number(val('coverage'), 1) + '%' : '—';
+  const stages = data.stages.map(stage => '<a class="stage-item" href="#nhat-ky?stage=' + stage.id +
+    '"><span class="stage-id">' + stage.id + '</span><strong>' + e(stage.title) + '</strong><span class="badge ' +
+    stage.state + '">' + statusLabels[stage.state] + '</span></a>').join('');
+  const batch = data.stages.filter(stage => Number(stage.id) <= 4 && stage.state === 'done').length;
+  main.innerHTML = heading('Tổng quan', 'Quan trắc cột CO trên Việt Nam bằng dữ liệu vệ tinh',
+    data.updated ? '<span class="time-chip" title="Mốc cập nhật số đo dự án">' + icon('calendar', 15) + ' Số đo ' + e(timeLabel(data.updated)) + '</span>' : '') +
+    '<section class="kpi-grid" aria-label="Chỉ số tổng quan">' +
+    kpi('Quỹ đạo', number(val('orbits')), 'Sentinel-5P OFFL', 'orbit', '#he-thong?stage=02&experiment=tong_ket_s5p&metric=so_file') +
+    kpi('Dòng CO', number(val('rows')), 'Trước lọc QA', 'list', '#he-thong?stage=04&experiment=tao_o_ngay&metric=so_dong_vao') +
+    kpi('Thô → Parquet', storage, 'MB · Sentinel-5P', 'stack', '#he-thong?stage=03&experiment=tong_ket_luu_tru&metric=dung_luong') +
+    kpi('Ô–ngày', number(val('cells')), 'Sau lọc QA > 0,5', 'grid', '#he-thong?stage=04&experiment=tao_o_ngay&metric=so_dong_o_ngay') +
+    kpi('Điểm cháy', number(val('fires')), 'NASA FIRMS · trong khung', 'fire', '#diem-chay') +
+    kpi('Phạm vi dữ liệu', range, data.span.length ? data.span.map(dateLabel).join(' – ') : '', 'calendar', '#xu-huong') +
+    '</section><div class="layout"><section class="card flush">' +
+    cardHead('Cột CO theo ô lưới', data.latest ? 'Ngày quan trắc gần nhất · ' + dateLabel(data.latest) : 'Kết quả tổng hợp Spark batch',
+      '<a href="#ban-do" class="button">Mở bản đồ ' + icon('arrow', 15) + '</a>') +
+    '<div id="overview-map">' + (data.latest ? mapMarkup('preview') : data.season_image
+      ? '<img class="img-frame" src="' + e(data.season_image) + '" alt="Cột CO mùa khô và mùa mưa trên Việt Nam, có quần đảo Hoàng Sa và Trường Sa">' : empty('Chưa có dữ liệu bản đồ')) + '</div>' +
+    '<div class="map-footer">' + (data.latest ? legend() : '<span class="small muted">Bản đồ theo mùa · GĐ04</span>') +
+    '<span class="small muted" title="Tỷ lệ trung bình ô đất liền Việt Nam có cột CO dùng được mỗi ngày">Độ phủ TB trên đất liền <b>' + coverage + '</b></span></div></section>' +
+    '<div class="stack"><section class="card">' + cardHead('Tiến độ đồ án', batch + '/5 giai đoạn batch đã ghi hoàn tất',
+      '<a class="button" href="#nhat-ky">Nhật ký</a>') + '<div class="stage-list">' + stages + '</div></section>' +
+    '<section class="card">' + cardHead('Nguồn quan trắc') +
+    '<div class="tile-list"><span class="badge">Sentinel-5P</span><span class="badge">NASA FIRMS</span><span class="badge">Open-Meteo</span></div>' +
+    '<p class="small muted">Giá trị trên bản đồ là cột CO trong khí quyển, đơn vị mol/m².</p></section></div></div>';
+  if (!data.latest) return;
+  const target = main.querySelector('#overview-map');
+  try {
+    const [boundary, slice] = await Promise.all([getBoundary(), get('map/slice?period=' + data.latest, signal)]);
+    if (signal.aborted) return;
+    connectMap(target, boundary, signal).set(slice);
+  } catch (error) {
+    if (!signal.aborted) target.innerHTML = empty('Không tải được lát cắt CO', error.message, 'error');
+  }
+}
+
+export async function coMap(main, query, signal) {
+  const [catalog, boundary] = await Promise.all([get('map/catalog', signal), getBoundary()]);
+  if (signal.aborted) return;
+  let mode = query.get('period')?.length === 7 ? 'month' : 'day';
+  let dates = mode === 'month' ? catalog.months : catalog.days;
+  let index = Math.max(0, dates.indexOf(query.get('period')));
+  if (!dates.includes(query.get('period'))) index = Math.max(0, dates.length - 1);
+  let mapRequest;
+  let cellRequest;
+  const cancel = () => { mapRequest?.abort(); cellRequest?.abort(); };
+  signal.addEventListener('abort', cancel, {once: true});
+  main.innerHTML = heading('Bản đồ CO', 'Lưới 0,1° · Sentinel-5P TROPOMI và NASA FIRMS') +
+    '<div class="layout"><section class="card flush">' + cardHead('Việt Nam', 'Chọn ô lưới để xem chuỗi thời gian',
+      '<span id="map-count" class="badge" aria-live="polite">Đang tải</span>') +
+    '<div class="period-controls"><div class="controls">' + segment('Bước thời gian', periods, mode) +
+    '<label class="toggle"><input id="map-fires" type="checkbox"' + (query.get('fires') === '1' ? ' checked' : '') +
+    (catalog.has_fires ? '' : ' disabled') + '> Điểm cháy FIRMS</label></div>' +
+    '<div class="slider"><label for="map-time">Ngày / tháng</label><input type="range" id="map-time" min="0" aria-describedby="map-period">' +
+    '<output class="badge" id="map-period" for="map-time"></output></div>' +
+    '<div class="slider"><label for="map-date">Đến mốc</label><input id="map-date" type="date" class="button"></div></div>' +
+    '<div id="main-map">' + mapMarkup() + '</div><div class="map-footer">' + legend() +
+    '<span id="fire-key" class="map-fire-key" hidden></span></div></section>' +
+    '<div class="stack"><section class="card">' + cardHead('Chuỗi của ô lưới', 'Cột CO · mol/m²') +
+    '<div id="cell-series" aria-live="polite">' + empty('Chọn một ô trên bản đồ', 'Dùng phím mũi tên và Enter khi tập trung vào bản đồ.') + '</div></section>' +
+    '<section class="card">' + cardHead('Cách đọc bản đồ') +
+    '<p class="small muted">Tháng là trung bình các ô–ngày có CO. Vùng trống trong khung là nơi thiếu quan trắc hợp lệ. Điểm cháy lấy từ bảng FIRMS độc lập.</p>' +
+    '<details class="disclosure"><summary>Phạm vi quan trắc</summary><div class="note">Khung dữ liệu 102,1–109,5°Đ và 8,2–23,4°B. Hoàng Sa và Trường Sa ở ngoài khung cắt của bộ dữ liệu.</div></details></section></div></div>';
+  const cell = main.querySelector('#cell-series');
+  const slider = main.querySelector('#map-time');
+  const time = main.querySelector('#map-period');
+  const pick = main.querySelector('#map-date');
+  const toggle = main.querySelector('#map-fires');
+  const count = main.querySelector('#map-count');
+  const fireKey = main.querySelector('#fire-key');
+
+  const map = connectMap(main.querySelector('#main-map'), boundary, signal, async (lat, lon, row) => {
+    cellRequest?.abort();
+    cellRequest = new AbortController();
+    const request = cellRequest.signal;
+    const y = number(8.2 + (lat + .5) / 10, 2);
+    const x = number(102.1 + (lon + .5) / 10, 2);
+    const title = '<p><b>' + y + '°B · ' + x + '°Đ</b></p><p class="small muted">' +
+      (row ? number(row[2], 5) + ' mol/m² trong kỳ đang mở' : 'Ô thiếu CO trong kỳ đang mở') + '</p>';
+    cell.innerHTML = title + empty('Đang đọc chuỗi của ô');
+    try {
+      const data = await get('map/cell/' + lat + '/' + lon, request);
+      if (request.aborted || signal.aborted) return;
+      cell.innerHTML = title + '<div class="spacer">' + (!data.rows.length ? empty('Ô chưa có quan trắc trong bộ dữ liệu') : '') + '</div>' +
+        '<p class="card-foot">' + number(data.rows.length) + ' ngày có CO</p>';
+      if (data.rows.length) {
+        const points = new Map(data.rows);
+        const calendar = calendarDays(catalog.days[0], catalog.days.at(-1));
+        lineChart(cell.querySelector('.spacer'), calendar, [{name: 'Cột CO', values: calendar.map(day => points.get(day))}],
+          {compact: true, shortDates: true, title: 'Chuỗi cột CO của ô'});
+      }
+    } catch (error) { if (!request.aborted) cell.innerHTML = title + empty('Không tải được chuỗi', error.message, 'error'); }
+  });
+
+  let timer;
+  async function showFrame() {
+    clearTimeout(timer);
+    const period = dates[index];
+    slider.max = Math.max(0, dates.length - 1);
+    slider.value = index;
+    slider.disabled = !dates.length;
+    slider.setAttribute('aria-valuetext', dateLabel(period));
+    pick.value = period || '';
+    time.textContent = dateLabel(period);
+    if (!catalog.has_cells && !catalog.has_fires) {
+      count.textContent = 'Chờ dữ liệu';
+      return;
+    }
+    count.textContent = 'Đang tải';
+    mapRequest?.abort();
+    mapRequest = new AbortController();
+    const request = mapRequest.signal;
+    try {
+      const data = period ? await get('map/slice?period=' + period + '&fires=' + toggle.checked, request)
+        : {cells: [], fires: [], fire_count: 0};
+      if (request.aborted || signal.aborted) return;
+      map.set(data);
+      count.textContent = data.cells.length ? number(data.cells.length) + ' ô có CO' : 'Chưa có CO';
+      fireKey.hidden = !toggle.checked;
+      fireKey.textContent = '● ' + number(data.fire_count) + (mode === 'month' ? ' điểm cháy · gộp theo ô' : ' điểm cháy');
+    } catch (error) {
+      if (!request.aborted && !signal.aborted) {
+        map.set({cells: [], fires: []});
+        count.textContent = 'Không tải được';
+        fireKey.hidden = false;
+        fireKey.textContent = error.message;
+      }
+    }
+  }
+  const resetPicker = () => {
+    pick.type = mode === 'month' ? 'month' : 'date';
+    pick.min = dates[0] || '';
+    pick.max = dates.at(-1) || '';
+    pick.disabled = !dates.length;
+  };
+  wireSegment(main.querySelector('.segment'), value => {
+    const previous = dates[index];
+    mode = value;
+    dates = mode === 'month' ? catalog.months : catalog.days;
+    const match = mode === 'month' ? dates.indexOf(previous?.slice(0, 7)) :
+      dates.findLastIndex(day => day.startsWith(previous || ''));
+    index = match < 0 ? Math.max(0, dates.length - 1) : match;
+    resetPicker();
+    showFrame();
+  });
+  slider.addEventListener('input', () => {
+    index = Number(slider.value);
+    time.textContent = dateLabel(dates[index]);
+    slider.setAttribute('aria-valuetext', time.textContent);
+    mapRequest?.abort();
+    clearTimeout(timer);
+    timer = setTimeout(showFrame, 85);
+  });
+  pick.addEventListener('change', () => {
+    if (!pick.value) return;
+    const match = dates.indexOf(pick.value);
+    if (match === -1) {
+      pick.setCustomValidity('Không có quan trắc CO tại mốc này.');
+      pick.reportValidity();
+      pick.value = dates[index];
+      pick.setCustomValidity('');
+      return;
+    }
+    index = match;
+    showFrame();
+  });
+  toggle.addEventListener('change', showFrame);
+  signal.addEventListener('abort', () => clearTimeout(timer), {once: true});
+  resetPicker();
+  await showFrame();
+}
+
+function calendarDays(start, end) {
+  if (!start || !end) return [];
+  const first = Date.parse(start);
+  const last = Date.parse(end);
+  const day = 86400000;
+  if (!Number.isFinite(first) || !Number.isFinite(last) || last < first || last - first > 3660 * day) return [];
+  return Array.from({length: Math.floor((last - first) / day) + 1}, (_, i) => new Date(first + i * day).toISOString().slice(0, 10));
+}
+
+function trendChart(node, source, field, labels, options) {
+  let dates = [...new Set(source.map(row => row.period))].sort();
+  if (dates[0]?.length === 10) dates = calendarDays(dates[0], dates.at(-1));
+  const byKey = new Map(source.map(row => [row.region + '/' + row.period, row[field]]));
+  const series = labels.map(name => ({name, values: dates.map(day => byKey.get(name + '/' + day))}));
+  lineChart(node, dates, series, options);
+}
+
+export async function trends(main, query, signal) {
+  const data = await get('trends', signal);
+  if (signal.aborted) return;
+  const seasonItems = [
+    ['mua_kho_t1_t4', 'Mùa khô · T1–T4'],
+    ['mua_mua_t6_t10', 'Mùa mưa · T6–T10'],
+  ].flatMap(([option, caption]) => trendRegions.map((region, index) => {
+    const row = data.seasons.findLast(item => item.nhan === region && item.phuong_an === option);
+    return row && {name: caption + ' · ' + region, value: row.gia_tri, color: index === 0 ? 'var(--accent-strong)' : 'var(--blue)'};
+  })).filter(Boolean);
+  main.innerHTML = heading('TP.HCM & xu hướng', 'So sánh cột CO TP.HCM với cả nước và thời tiết Open-Meteo') +
+    '<div class="stack"><section class="card">' + cardHead('Cột CO trung bình', 'mol/m² · Ô có ít nhất 50% đất liền Việt Nam',
+      segment('Bước thời gian', [['month', 'Tháng'], ['day', 'Ngày']], 'month')) + '<div id="co-trend"></div></section>' +
+    '<div class="layout equal"><section class="card">' + cardHead('Mùa khô và mùa mưa', 'Trung bình các tháng trong mùa · mol/m²') +
+    bars(seasonItems, 4) + '</section><section class="card">' + cardHead('Phạm vi so sánh') +
+    '<p class="muted small">TP.HCM theo ranh giới GADM 4.1 trước sáp nhập tháng 7/2025. Chuỗi dùng cột CO trung bình của các ô–ngày có quan trắc.</p>' +
+    '<p class="card-foot">Gió lúc 13:00 giờ Việt Nam, mưa cộng theo ngày. Biểu đồ hiển thị giá trị trung bình trên các ô ghép được với dữ liệu CO.</p></section></div>' +
+    '<div class="layout equal"><section class="card">' + cardHead('Tốc độ gió', 'm/s') +
+    '<div id="wind-trend"></div></section><section class="card">' + cardHead('Lượng mưa', 'mm/ngày') +
+    '<div id="rain-trend"></div></section></div></div>';
+  function update(mode) {
+    const source = mode === 'day' ? data.daily : data.monthly;
+    trendChart(main.querySelector('#co-trend'), source, 'co', trendRegions,
+      {shortDates: mode === 'day', title: 'Cột CO TP.HCM và cả nước', digits: 4});
+    trendChart(main.querySelector('#wind-trend'), source, 'wind', trendRegions,
+      {zero: true, compact: true, shortDates: mode === 'day', title: 'Tốc độ gió', digits: 2});
+    trendChart(main.querySelector('#rain-trend'), source, 'rain', trendRegions,
+      {zero: true, compact: true, shortDates: mode === 'day', title: 'Lượng mưa', digits: 2});
+  }
+  wireSegment(main.querySelector('.segment'), update);
+  update('month');
+}
+
+export async function fire(main, query, signal) {
+  const [data, overviewData, boundary] = await Promise.all([get('analysis/fire', signal), get('overview', signal), getBoundary()]);
+  if (signal.aborted) return;
+  const scopes = Object.keys(data.preview);
+  const defaultRegion = scopes.includes('Cả nước') ? 'Cả nước' : scopes[0];
+  main.innerHTML = heading('CO & điểm cháy', 'So sánh quan trắc Sentinel-5P với phát hiện cháy NASA FIRMS') +
+    '<div class="stack"><div class="layout"><section class="card">' + cardHead('Tương quan theo độ trễ', 'Pearson r · một quan sát ghép cặp cho mỗi ngày và vùng') +
+    (scopes.length ? '<div class="controls"><label class="field"><span>Vùng</span><select id="fire-region">' +
+      scopes.map(region => '<option' + (region === defaultRegion ? ' selected' : '') + '>' + e(region) + '</option>').join('') +
+      '</select></label><div class="field"><span>Cháy trước ngày đo CO</span>' + segment('Độ trễ ngày', [['0', '0 ngày'], ['1', '1 ngày'], ['2', '2 ngày']], '0') +
+      '</div></div><div id="lag-result"></div><div id="fire-chart" class="spacer"></div>' : empty('Chưa có chuỗi ngày theo vùng')) +
+    '<details class="disclosure"><summary>Cách ghép theo ngày</summary><div class="note">Cháy được đếm theo ngày giờ Việt Nam từ FIRMS độc lập. Với độ trễ d, ghép số điểm cháy ngày t − d với cột CO ngày t. Ngày trong kỳ xuất có CO nhưng không ghi nhận cháy nhận giá trị 0 cho số điểm cháy. Hệ số mô tả tương quan giữa hai chuỗi tổng hợp theo vùng.</div></details></section>' +
+    '<section class="card flush">' + cardHead('Bản đồ minh họa', overviewData.latest ? dateLabel(overviewData.latest) + ' · CO và FIRMS' : 'CO và FIRMS',
+      '<a class="button" href="#ban-do?fires=1">Mở bản đồ</a>') + '<div id="fire-map">' +
+    (overviewData.latest ? mapMarkup('compact') : empty('Chờ lát cắt bản đồ')) +
+    '</div><div class="map-footer">' + legend() + '<span class="map-fire-key" id="fire-map-key">● FIRMS</span></div></section></div>' +
+    (data.lag.length || data.figures.length ? '<section class="card">' + cardHead('Phân tích Spark · GĐ05',
+      'Tương quan ở từng ô–ngày giữa độ lệch CO so với trung bình ô–tháng và log(1 + điểm cháy trong 3×3 ô)') +
+      (data.lag.length ? sourceTable(data.lag) : '') +
+      (data.figures.length ? '<div class="spacer">' + figures(data.figures) + '</div>' : '') + '</section>' : '') + '</div>';
+  if (scopes.length) {
+    const select = main.querySelector('#fire-region');
+    let lag = '0';
+    function update() {
+      const lags = data.preview[select.value];
+      const selection = lags[lag];
+      main.querySelector('#lag-result').innerHTML = '<div class="kpi-grid three">' +
+        Object.entries(lags).map(([delay, {r, points}]) => kpi('Độ trễ ' + delay + ' ngày', number(r, 3),
+          number(points.length) + ' ngày ghép', 'trend')).join('') + '</div>';
+      scatter(main.querySelector('#fire-chart'), selection.points);
+    }
+    select.addEventListener('change', update);
+    wireSegment(main.querySelector('.segment'), option => { lag = option; update(); });
+    update();
+  }
+  if (overviewData.latest) {
+    const host = main.querySelector('#fire-map');
+    try {
+      const slice = await get('map/slice?fires=true&period=' + overviewData.latest, signal);
+      if (signal.aborted) return;
+      connectMap(host, boundary, signal).set(slice);
+      main.querySelector('#fire-map-key').textContent = '● ' + number(slice.fire_count) + ' điểm cháy';
+    } catch (error) { if (!signal.aborted) host.innerHTML = empty('Không tải được bản đồ', error.message, 'error'); }
+  }
+}
+
+export async function ml(main, query, signal) {
+  const data = await get('analysis/ml', signal);
+  if (signal.aborted) return;
+  const status = (rows, label = 'Chờ bảng xuất GĐ05') => rows.length ? sourceTable(rows) : empty(label);
+  const names = {khi_hau_o_thang: 'Baseline ô–tháng', linear_regression: 'Hồi quy tuyến tính', gbt: 'GBT'};
+  const modelSummary = data.models.map(row => {
+    const key = row.mo_hinh || row.model || row.phuong_an || row.ten_mo_hinh;
+    return {name: names[key] || key, value: Number(row.rmse ?? row.RMSE), unit: ''};
+  }).filter(row => row.name && Number.isFinite(row.value));
+  const modelChart = modelSummary.length
+    ? '<h3>RMSE · thấp hơn là tốt hơn</h3><div class="spacer">' + bars(modelSummary, 5) + '</div>' : '';
+  const clusterColors = ['#2673aa', '#4bb7a3', '#fdc76f', '#ea7861', '#9849a0', '#a9c1ec'];
+  const clusterIds = [...new Set(data.cluster_cells.map(row => row[2]))].sort((a, b) => a - b);
+  main.innerHTML = heading('Phân tích & ML', 'Phân cụm, dự báo và phát hiện ô–ngày có cột CO cao') +
+    '<div class="stack"><div class="layout equal"><section class="card">' + cardHead('Phân cụm K-Means', 'Đặc trưng và quy mô của từng cụm') +
+    (clusterIds.length ? '<div id="cluster-map">' + mapMarkup('compact') + '</div><div class="series-legend spacer">' +
+      clusterIds.map(id => '<span><i style="--series:' + clusterColors[id % clusterColors.length] + '"></i>Cụm ' + id + '</span>').join('') +
+      '</div>' : '') + status(data.clusters) + '</section><section class="card">' + cardHead('Dự báo và baseline', 'Kết quả trên tập đánh giá') +
+    modelChart + '<div class="' + (modelChart ? 'spacer' : '') + '">' + status(data.models) + '</div></section></div>' +
+    (data.forecast.length ? '<section class="card">' + cardHead('Quan trắc và dự báo', 'mol/m² · Tập kiểm tra',
+      segment('Vùng dự báo', [['Cả nước', 'Cả nước'], ['TP.HCM', 'TP.HCM']], 'Cả nước')) +
+      '<div id="forecast-chart"></div></section>' : '') +
+    (data.predictions.length ? '<section class="card">' + cardHead('Dự báo trên mẫu kiểm tra') + sourceTable(data.predictions) + '</section>' : '') +
+    '<section class="card">' + cardHead('Ô–ngày vượt ngưỡng P95', 'So cột CO với ngưỡng lịch sử của ô hoặc vùng theo tháng') +
+    (data.threshold_available && data.latest ? '<div class="controls"><label class="field"><span>Ngày quan trắc</span><input type="date" id="p95-day" value="' +
+      e(data.latest) + '"></label></div><div id="p95-list"></div>' : '') +
+    (data.anomalies.length ? '<details class="disclosure"><summary>Tổng hợp từ pipeline</summary><div>' + sourceTable(data.anomalies) +
+      '</div></details>' : data.threshold_available ? '' : status([])) + '</section>' +
+    (data.figures.length ? '<section class="card">' + cardHead('Hình từ thí nghiệm') + figures(data.figures) + '</section>' : '') +
+    (data.metrics.length ? '<a href="#he-thong?stage=05">Xem toàn bộ số đo GĐ05 →</a>' : '') + '</div>';
+
+  if (data.forecast.length) {
+    function renderForecast(region) {
+      const subset = data.forecast.filter(row => row.vung === region);
+      const lookup = new Map(subset.map(row => [row.ngay, row]));
+      const days = [...lookup.keys()].sort();
+      const dates = calendarDays(days[0], days.at(-1));
+      const series = [['Quan trắc', 'co_thuc_te'], ['GBT', 'co_gbt'], ['Baseline ô–tháng', 'co_khi_hau']]
+        .map(([name, key]) => ({name, values: dates.map(day => {
+          const value = lookup.get(day)?.[key];
+          return value == null || value === '' ? null : Number(value);
+        })}));
+      lineChart(main.querySelector('#forecast-chart'), dates, series, {shortDates: true, title: 'Quan trắc, GBT và baseline', digits: 4});
+    }
+    wireSegment(main.querySelector('#forecast-chart').closest('section').querySelector('.segment'), renderForecast);
+    renderForecast('Cả nước');
+  }
+  const dateInput = main.querySelector('#p95-day');
+  if (dateInput) {
+    const list = main.querySelector('#p95-list');
+    let request;
+    signal.addEventListener('abort', () => request?.abort(), {once: true});
+    async function updateAlerts() {
+      if (!dateInput.value) return;
+      request?.abort();
+      request = new AbortController();
+      const local = request.signal;
+      list.innerHTML = empty('Đang đọc ngưỡng cho ngày này');
+      try {
+        const result = await get('analysis/ml/anomalies?day=' + dateInput.value, local);
+        if (local.aborted || signal.aborted) return;
+        list.innerHTML = result.rows.length ? '<p class="small muted">' + number(result.count) +
+          ' ô vượt ngưỡng · hiển thị tối đa 50 ô có mức vượt cao nhất</p><div class="spacer">' + sourceTable(result.rows) + '</div>' :
+          empty(result.available ? 'Chưa ghi nhận ô vượt ngưỡng trong ngày' : 'Chờ bảng ngưỡng P95');
+      } catch (error) { if (!local.aborted) list.innerHTML = empty('Không tải được ngưỡng', error.message, 'error'); }
+    }
+    dateInput.addEventListener('change', updateAlerts);
+    await updateAlerts();
+  }
+  if (clusterIds.length) {
+    const boundary = await getBoundary();
+    if (!signal.aborted) {
+      const palette = Object.fromEntries(clusterIds.map(id => [id, clusterColors[id % clusterColors.length]]));
+      connectMap(main.querySelector('#cluster-map'), boundary, signal, null, palette).set({cells: data.cluster_cells, fires: []});
+    }
+  }
+}
+
+export async function stream(main, query, signal) {
+  main.innerHTML = heading('Gần thời gian thực', 'Kafka và Spark Structured Streaming') +
+    '<div id="stream-body">' + empty('Đang đọc trạng thái') + '</div>';
+  const host = main.querySelector('#stream-body');
+  let timer;
+  signal.addEventListener('abort', () => clearTimeout(timer), {once: true});
+
+  async function update() {
+    clearTimeout(timer);
+    try {
+      const data = await get('analysis/stream', signal);
+      if (signal.aborted) return;
+      const state = data.state || {};
+      const status = String(state.status || state.trang_thai || '').toLowerCase();
+      const now = state.updated_at || state.cap_nhat;
+      const replay = ['replay', 'phat_lai', 'phát lại'].includes(status) || state.mode === 'replay';
+      const active = ['running', 'live', 'active', 'dang_chay', 'đang chạy'].includes(status);
+      const text = replay ? 'Đang nhận lô phát lại' : active ? 'Đang nhận dữ liệu gần thực' : 'Demo streaming đang tắt';
+      const last = [...data.metrics].find(row => /tre|latency/.test(row.chi_so));
+      const rate = [...data.metrics].find(row => /throughput|giay|second/.test(row.chi_so) && /toc_do|throughput|dong|ban_tin/.test(row.chi_so));
+      const latency = state.latency_seconds ?? state.do_tre_giay ?? last?.gia_tri;
+      const throughput = state.rows_per_second ?? state.throughput ?? rate?.gia_tri;
+      const alertTable = data.alerts.length ? table(['Thời điểm', 'Vùng / ô', 'Cột CO / P95', 'Mức vượt'], data.alerts.map(row => [
+        e(timeLabel(row.thoi_gian_canh_bao || row.thoi_diem || row.timestamp)),
+        e([row.vung, row.o_lat != null && row.o_lon != null ? row.o_lat + ' / ' + row.o_lon : ''].filter(Boolean).join(' · ') || '—'),
+        e(number(row.co_tb ?? row.co, 5) + ' / ' + number(row.nguong ?? row.p95, 5)),
+        e(row.vuot_pct == null ? '—' : number(row.vuot_pct, 1) + '%'),
+      ])) : '';
+      host.innerHTML = '<div class="kpi-grid three">' +
+        kpi('Độ trễ TB', number(latency, 2), state.p95_seconds != null ? 'giây · P95 ' + number(state.p95_seconds, 2)
+          : state.latency_seconds !== undefined || state.do_tre_giay !== undefined ? 'giây' : last?.don_vi || 'Chờ số đo', 'calendar') +
+        kpi('Thông lượng xử lý', number(throughput, 2), state.rows_per_second !== undefined ? 'bản ghi/giây' : rate?.don_vi || 'Chờ số đo', 'trend') +
+        kpi('Cảnh báo gần nhất', number(data.alerts.length), 'Tối đa 50 cảnh báo', 'stream') +
+        '</div><section class="card">' + cardHead('Trạng thái và cảnh báo',
+          text + (now ? ' · Cập nhật ' + timeLabel(now) : ''),
+          '<button type="button" class="button" id="refresh-stream">' + icon('reset', 15) + ' Làm mới</button>') +
+        (alertTable ||
+          empty(active || replay ? 'Chưa ghi nhận cảnh báo' : text,
+            'Tự kiểm tra tệp xuất mỗi 15 giây.')) +
+        '<p class="card-foot">Cột CO · mol/m². Độ trễ đo từ lúc gửi bản ghi đến khi xử lý xong. Giờ Việt Nam.</p></section>' +
+        (data.batches.length ? '<section class="card spacer">' + cardHead('Độ trễ theo lô', 'Các lô xử lý gần nhất · giây') +
+          '<div id="stream-chart"></div></section>' : '') +
+        (data.metrics.length ? '<p class="spacer"><a href="#he-thong?stage=06">Xem số đo streaming →</a></p>' : '');
+      if (data.batches.length) lineChart(host.querySelector('#stream-chart'),
+        data.batches.map((batch, index) => 'Lô ' + (batch.batch ?? index + 1)), [
+          {name: 'Trung bình', values: data.batches.map(batch => batch.do_tre_tb_s)},
+          {name: 'P95', values: data.batches.map(batch => batch.do_tre_p95_s)},
+        ], {dateFormat: value => value, title: 'Độ trễ theo lô', digits: 2});
+      host.querySelector('#refresh-stream').addEventListener('click', update);
+    } catch (error) {
+      if (!signal.aborted) host.innerHTML = empty('Không đọc được tệp streaming', error.message, 'error');
+    }
+    if (!signal.aborted) timer = setTimeout(update, 15000);
+  }
+  await update();
+}

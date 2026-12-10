@@ -4,9 +4,10 @@ import json
 import math
 import re
 from collections import Counter, defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from itertools import islice
+from statistics import correlation
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -27,6 +28,8 @@ def read_csv(path):
 
 
 def clean(value):
+    if isinstance(value, date):
+        return value.isoformat()
     if isinstance(value, float) and not math.isfinite(value):
         return None
     if isinstance(value, dict):
@@ -58,6 +61,35 @@ def read_jsonl(path):
             if index != len(lines) - 1:
                 raise
     return clean(rows)
+
+
+def read_tail(path, count):
+    """Đọc các dòng hoàn chỉnh mới nhất trong tệp tăng dần."""
+    if not path or not path.is_file():
+        return []
+    with path.open("rb") as file:
+        pos = file.seek(0, 2)
+        chunks = []
+        lines = 0
+        while pos > 0 and lines < count + 1:
+            size = min(16384, pos)
+            pos -= size
+            file.seek(pos)
+            chunk = file.read(size)
+            lines += chunk.count(b"\n")
+            chunks.append(chunk)
+    rows = b"".join(reversed(chunks)).split(b"\n")
+    if pos:
+        rows = rows[1:]
+    rows = [row for row in rows if row.strip()]
+    recent = []
+    for index, row in enumerate(rows[-count:]):
+        try:
+            recent.append(json.loads(row.decode("utf-8-sig")))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            if index != min(count, len(rows)) - 1:
+                raise
+    return clean(recent)
 
 
 def safe_file(root, name):
@@ -130,11 +162,12 @@ class Sources:
         return next((self.data / name for name in names if (self.data / name).exists()), None)
 
     def summary_path(self, stem):
-        file = self.find_export(f"{stem}.csv", f"{stem}.parquet", stem)
+        file = self.find_export(f"{stem}.parquet", stem, f"{stem}.csv", f"gd05/{stem}.parquet", f"gd05/{stem}.csv")
         if file:
             return file
         existing = self.project / "data" / "ket_qua" / f"{stem}.csv"
-        return existing if existing.is_file() else None
+        phase5 = existing.parent / "gd05" / existing.name
+        return next((path for path in (existing, phase5) if path.is_file()), None)
 
     def summary(self, stem):
         path = self.summary_path(stem)
@@ -189,7 +222,7 @@ class Sources:
                 "has_cells": bool(monthly_path or cells_path), "has_fires": bool(fire_path),
                 "fire_count": sum(row[2] for row in fires)}
 
-    def _grid_slice(self, path, period, start, stop, monthly=False):
+    def _grid_slice(self, path, period, start, stop, monthly=False, precise=False):
         dataset = open_dataset(path)
         y = column(dataset, "o_lat", "grid_y")
         x = column(dataset, "o_lon", "grid_x")
@@ -209,7 +242,7 @@ class Sources:
             # One equal weight per observed cell-day. Pixel count stays a separate measure.
             table = table.group_by([y, x]).aggregate([(co, "mean"), (pixels, "sum")])
         return [
-            [iy, ix, round(v, 6), count]
+            [iy, ix, v if precise else round(v, 6), count]
             for iy, ix, v, count in zip(*(col.to_pylist() for col in table.columns))
             if iy is not None and ix is not None and v is not None and math.isfinite(v)
         ]
@@ -273,8 +306,11 @@ class Sources:
         fire = self.summary("chay_ngay_vung")
         if not co or not fire:
             return {}
-        first = min(date.fromisoformat(str(row["ngay"])) for row in co)
-        last = max(date.fromisoformat(str(row["ngay"])) for row in co)
+        first = date.fromisoformat(min(str(row["ngay"]) for row in co))
+        last = date.fromisoformat(max(str(row["ngay"]) for row in co))
+        # Chỉ điền 0 trong kỳ thu thập. Giữ ngày đầu/cuối có FIRMS dù thiếu CO.
+        first = min(first, date.fromisoformat(min(str(row["ngay"]) for row in fire)))
+        last = max(last, date.fromisoformat(max(str(row["ngay"]) for row in fire)))
         by_region = defaultdict(dict)
         regions = {row["vung"] for row in co}
         for row in fire:
@@ -291,7 +327,6 @@ class Sources:
                 r = None
                 if len(points) > 1:
                     try:
-                        from statistics import correlation
                         x, y, _ = zip(*points)
                         r = correlation(x, y)
                     except (ValueError, ArithmeticError):
@@ -301,23 +336,73 @@ class Sources:
 
     def analysis(self, topic):
         if topic == "stream":
-            state = self.find_export("streaming.json", "stream_status.json", "streaming_status.json")
-            alerts = self.find_export("canh_bao.jsonl", "alerts.jsonl", "stream_alerts.jsonl")
+            state = self.find_export("stream/trang_thai.json", "stream/status.json", "streaming.json", "stream_status.json")
+            alerts = self.find_export("stream/canh_bao.jsonl", "canh_bao.jsonl", "alerts.jsonl")
+            batches = self.find_export("stream/so_do_stream.jsonl", "so_do_stream.jsonl")
+            recent = read_tail(batches, 40)
+            latest = recent[-1] if recent else {}
             streaming = clean(json.loads(state.read_text(encoding="utf-8-sig"))) if state else {}
-            return {"state": streaming, "alerts": list(reversed(read_jsonl(alerts)))[0:50] if alerts else [],
+            if not streaming and latest:
+                stamp = latest.get("thoi_diem")
+                seen = datetime.fromisoformat(stamp) if stamp else None
+                is_demo = latest.get("phuong_an") == "demo"
+                fresh = seen and seen.tzinfo and 0 <= (datetime.now(timezone.utc) - seen).total_seconds() <= 45
+                streaming = {"status": "replay" if is_demo and fresh else "off", "updated_at": stamp,
+                             "latency_seconds": latest.get("do_tre_tb_s"), "p95_seconds": latest.get("do_tre_p95_s"),
+                             "batch": latest.get("batch"), "experiment": latest.get("phuong_an")}
+                seconds = latest.get("giay_xu_ly")
+                if seconds and latest.get("so_ban_ghi") is not None:
+                    streaming["rows_per_second"] = latest["so_ban_ghi"] / seconds
+            return {"state": streaming, "alerts": list(reversed(read_tail(alerts, 50))), "batches": recent,
                     "metrics": [row for row in self.numbers() if row["giai_doan"] == "06"][:100]}
         if topic == "fire":
             return {"lag": self.first_summary("tuong_quan_tre", "tuong_quan", "co_diem_chay_tre", "fire_lag"),
                     "preview": self.fire_preview(),
                     "figures": self.stage_figures("05", ("tuong-quan", "diem-chay", "chay-co", "do-tre", "scatter"))}
+        cluster_cells = self.summary("cum_o")
+        forecast = self.summary("hoi_quy_vung_ngay")
+        catalog = self.catalog()
         return {
             "clusters": self.first_summary("cum_tom_tat", "cum", "kmeans_tom_tat", "kmeans"),
-            "models": self.first_summary("chi_so_du_bao", "hoi_quy", "ket_qua_hoi_quy", "model_metrics"),
+            "cluster_cells": [[int(row["o_lat"]), int(row["o_lon"]), int(row["cum"]), None] for row in cluster_cells],
+            "models": self.first_summary("hoi_quy_ket_qua", "chi_so_du_bao", "hoi_quy", "ket_qua_hoi_quy", "model_metrics"),
+            "forecast": [row for row in forecast if row.get("vung") in {"TP.HCM", "Cả nước"}],
             "predictions": self.first_summary("du_bao_mau", "du_bao", "predictions"),
-            "anomalies": self.first_summary("bat_thuong_mau", "bat_thuong", "vuot_p95", "anomalies"),
+            "anomalies": self.first_summary("bat_thuong_mau", "bat_thuong", "vuot_p95", "anomalies", "bat_thuong_thang"),
+            "threshold_available": bool(self.summary_path("nguong_p95") and self.cells_path()),
+            "latest": catalog["days"][-1] if catalog["days"] else None,
             "figures": self.stage_figures("05", ("cum", "kmeans", "du-bao", "hoi-quy", "p95", "bat-thuong")),
             "metrics": [row for row in self.numbers() if row["giai_doan"] == "05"],
         }
+
+    def anomalies_on(self, day):
+        thresholds = self.summary_path("nguong_p95")
+        cells = self.cells_path()
+        if not thresholds or not cells:
+            return {"available": False, "rows": [], "count": 0}
+        month = int(day[5:7])
+        if thresholds.suffix == ".csv":
+            rows = [row for row in read_csv(thresholds) if int(row["thang_trong_nam"]) == month]
+        else:
+            dataset = open_dataset(thresholds)
+            key = "thang_trong_nam"
+            flag = month if pa.types.is_integer(dataset.schema.field(key).type) else str(month)
+            rows = dataset.to_table(filter=ds.field(key) == flag).to_pylist()
+        by_cell = {(int(row["o_lat"]), int(row["o_lon"])): row for row in rows}
+        start, stop = period_bounds(day)
+        findings = []
+        for iy, ix, value, _ in self._grid_slice(cells, day, start, stop, precise=True):
+            threshold = by_cell.get((iy, ix))
+            if not threshold:
+                continue
+            limit = numeric(threshold["nguong"])
+            if limit is None or limit <= 0 or value <= limit:
+                continue
+            findings.append({"o_lat": iy, "o_lon": ix, "co_tb": value, "nguong": limit,
+                             "vuot_pct": round(100 * (value / limit - 1), 2),
+                             "nguon_nguong": threshold.get("nguon_nguong"), "vung": threshold.get("vung")})
+        findings.sort(key=lambda row: -row["vuot_pct"])
+        return {"available": True, "rows": findings[:50], "count": len(findings)}
 
     def first_summary(self, *names):
         for name in names:
@@ -356,7 +441,7 @@ class Sources:
                 value = row["gia_tri"]
                 if not isinstance(value, (int, float)) or isinstance(value, bool):
                     continue
-                option = row["phuong_an"] or row["nhan"] or "Kết quả"
+                option = " · ".join(filter(None, (row["nhan"], row["phuong_an"]))) or "Kết quả"
                 bucket = chart.setdefault((option, row["don_vi"]), [0, 0])
                 bucket[0] += value
                 bucket[1] += 1
