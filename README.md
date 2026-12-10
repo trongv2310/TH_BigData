@@ -21,11 +21,11 @@ Mở [dashboard](http://127.0.0.1:8765). Dùng Ctrl+C để tắt máy chủ. Ap
 | -Metrics | CO_APP_METRICS | metrics/so_do.jsonl |
 | -Docs | CO_APP_DOCS | docs |
 
-Đường dẫn tương đối tính theo thư mục đang đứng khi chạy lệnh. Cổng chỉ lắng nghe trên máy cục bộ. Dashboard đọc tệp nguồn đã xuất và tự nhận các tệp mới khi tải lại trang. Riêng màn Gần thời gian thực kiểm tra tệp xuất mỗi 15 giây.
+Đường dẫn tương đối tính theo thư mục đang đứng khi chạy lệnh. Cổng chỉ lắng nghe trên máy cục bộ. Dashboard đọc tệp nguồn đã xuất và tự nhận các tệp mới khi tải lại trang. Riêng màn Gần thời gian thực kiểm tra tệp xuất mỗi 10 giây.
 
 Màn CO & điểm cháy tính Pearson trên hai chuỗi ngày theo vùng từ GĐ04. Khi có kết quả GĐ05, bảng Spark xuất hiện bên dưới với phương pháp ô–ngày riêng. Màn ML nhận các file .parquet hoặc .csv theo tên của pipeline, ưu tiên data/app rồi đọc data/ket_qua/gd05 nếu có. P95 theo ngày cần bảng nguong_p95 và bảng o_ngay.
 
-Màn Gần thời gian thực đọc data/app/stream/canh_bao.jsonl và so_do_stream.jsonl. Dòng trạng thái ưu tiên stream/trang_thai.json nếu pipeline xuất. Nếu chỉ có số đo, một lô demo ghi trong vòng 45 giây được đánh dấu là vừa nhận dữ liệu phát lại. App giữ lịch sử khi demo tắt. Thông lượng xử lý tính bằng số bản ghi chia thời gian xử lý lô.
+Màn Gần thời gian thực đọc data/app/stream/canh_bao.jsonl và so_do_stream.jsonl. Dòng trạng thái ưu tiên stream/trang_thai.json nếu pipeline xuất. Nếu chỉ có số đo, một lô demo ghi trong vòng 45 giây được đánh dấu là vừa nhận dữ liệu phát lại. App giữ lịch sử khi demo tắt. Thông lượng xử lý tính bằng số bản ghi chia thời gian xử lý lô. Độ trễ và tốc độ gửi của thí nghiệm Kafka được trình bày riêng.
 
 ## Kiểm tra
 
@@ -40,6 +40,8 @@ Khi máy chủ đang chạy, kiểm tra tương tác và chụp cả tám màn �
 ~~~powershell
 python app/tests/chup_man_hinh.py
 ~~~
+
+Khi pipeline đang chạy demo phát lại, kiểm tra tự làm mới và chụp riêng màn streaming bằng `python app/tests/chup_man_hinh.py --pages streaming --live-stream`.
 
 Kiểm thử dùng Node, httpx và Playwright đã cài trên máy demo. Script ưu tiên Chromium đã có trong bộ nhớ đệm của Playwright và dùng Microsoft Edge nếu không thấy Chromium. Ảnh ở docs/screenshots.
 

@@ -130,6 +130,12 @@ a.kpi:hover { border-color: var(--accent-strong); }
 .stage-list { display: grid; }
 .stage-item { display: grid; grid-template-columns: 25px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line-soft); color: var(--ink); font-size: .82rem; font-weight: 590; }
 .stage-item:hover strong { color: var(--accent); }
+.result-item { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: .8rem; }
+.result-item strong { color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.result-item:hover span { color: var(--ink); }
+.result-badge { color: var(--accent); font-weight: 700; }
+#stream-body .card-head { flex-wrap: wrap; align-items: center; }
+#stream-body .card-head > div { margin-right: auto; }
 .stage-id { font-variant-numeric: tabular-nums; color: var(--hint); }
 .stage-item .badge { font-size: .68rem; }
 .empty { min-height: 122px; border: 1px dashed var(--line); border-radius: 9px; background: var(--card-inset); display: grid; align-content: center; justify-items: center; text-align: center; gap: 6px; padding: 19px; color: var(--muted); font-size: .88rem; }

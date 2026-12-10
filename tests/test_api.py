@@ -84,6 +84,26 @@ class ProjectApi(unittest.TestCase):
         self.assertGreater(len(preview["2"]["points"]), 700)
         self.assertTrue(-1 <= preview["2"]["r"] <= 1)
 
+    def test_real_ml_exports(self):
+        data = self.client.get("/api/analysis/ml").json()
+        if not data["correlations"] or not data["threshold_available"]:
+            self.skipTest("Cần bảng xuất GĐ05.")
+        self.assertEqual(len(data["correlations"]), 45)
+        self.assertEqual({row[2] for row in data["cluster_cells"]}, {0, 1})
+        models = {row["mo_hinh"]: row["rmse"] for row in data["models"]}
+        improvement = 100 * (1 - models["gbt"] / models["khi_hau_o_thang"])
+        self.assertAlmostEqual(improvement, 1.3, places=1)
+        results = self.client.get("/api/analysis/ml/anomalies", params={"day": data["latest"]}).json()
+        self.assertTrue(results["available"])
+        self.assertTrue(all(row["co_tb"] > row["nguong"] for row in results["rows"]))
+
+    def test_status_table_marks_finished_stages(self):
+        overview = self.client.get("/api/overview").json()
+        if not overview["kpi"]["replay_delay"]:
+            self.skipTest("Cần số đo và tiến độ GĐ06.")
+        stages = {row["id"]: row["state"] for row in overview["stages"]}
+        self.assertEqual((stages["05"], stages["06"]), ("done", "done"))
+
     def test_journal_and_media(self):
         index = self.client.get("/api/journal").json()
         if not index:

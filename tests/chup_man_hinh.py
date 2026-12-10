@@ -95,6 +95,15 @@ def interactions(page, base):
     page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
     assert page.evaluate("window.scrollY") > 0
     assert abs(page.locator("#sidebar").bounding_box()["y"]) <= 1
+    for button, option, takeaway in [
+        ("Phân vùng & AQE", "200 phân vùng · tắt AQE", "719,8 giây"),
+        ("Số executor", "YARN · 2 executor", "56,9 giây"),
+        ("Kafka & Spark", "Chu kỳ 30 giây", "14.941 bản ghi/giây"),
+    ]:
+        page.get_by_role("button", name=button, exact=True).click()
+        expect(page.locator("#metric-grid")).to_contain_text(option)
+        page.get_by_text("Đối chiếu thí nghiệm", exact=True).click()
+        expect(page.locator("#metric-context")).to_contain_text(takeaway)
 
     page.goto(base + "/#nhat-ky?stage=04")
     expect(page.locator(".journal-body img").first).to_be_attached()
@@ -102,8 +111,40 @@ def interactions(page, base):
     page.get_by_role("button", name="Quyết định", exact=True).click()
     expect(page.locator(".journal-body h1")).to_contain_text("QD-app-01")
 
+    page.goto(base + "/#phan-tich")
+    expect(page.locator("#cluster-map canvas[data-ready=true]")).to_be_visible()
+    expect(page.get_by_text("1,49 lần vào mùa khô so với mùa mưa", exact=True)).to_be_visible()
+    expect(page.get_by_text("GBT giảm RMSE 1,3%", exact=True)).to_be_visible()
+    page.locator("#ml-region").select_option("Tây Bắc")
+    page.locator("#ml-season").select_option("kho")
+    expect(page.locator("#ml-correlation")).to_contain_text("0,219")
+    page.get_by_role("button", name="TP.HCM", exact=True).click()
+    expect(page.locator("#forecast-chart svg")).to_be_visible()
+    page.locator("#p95-day").fill("2025-03-15")
+    expect(page.locator("#p95-list")).to_contain_text("ô vượt ngưỡng")
+    page.get_by_text("Xem các ô vượt cao nhất", exact=True).click()
+    expect(page.locator("#p95-list table")).to_be_visible()
 
-def run(base, selected_pages):
+
+def verify_live_stream(page):
+    host = page.locator("#stream-body")
+    expect(page.locator("#stream-status")).to_contain_text("Đang nhận lô phát lại", timeout=120000)
+    current = [host.get_attribute("data-updated"), host.get_attribute("data-latest-alert")]
+    page.wait_for_function(
+        """previous => {
+            const {updated, latestAlert} = document.querySelector('#stream-body').dataset;
+            return updated && latestAlert && updated !== previous[0] && latestAlert !== previous[1];
+        }""",
+        arg=current, polling=250, timeout=120000,
+    )
+    expect(page.locator("#stream-alerts table")).to_be_visible()
+    expect(page.locator("#stream-chart svg")).to_be_visible()
+    expect(host.locator(".kpi-value").nth(0)).not_to_have_text("—")
+    expect(host.locator(".kpi-value").nth(1)).not_to_have_text("—")
+    print(f"Streaming tự cập nhật lô {host.get_attribute('data-updated')} và cảnh báo {host.get_attribute('data-latest-alert')}.")
+
+
+def run(base, selected_pages, live_stream=False):
     output = ROOT / "docs" / "screenshots"
     output.mkdir(parents=True, exist_ok=True)
     screenshots = []
@@ -145,6 +186,17 @@ def run(base, selected_pages):
                         destination = route + examples.get(route, "")
                         page.goto(base + "/#" + destination, wait_until="domcontentloaded")
                     check_page(page, route, title, marker)
+                    if route == "phan-tich":
+                        expect(page.locator("#cluster-map canvas[data-ready=true]")).to_be_visible()
+                        p95_rows = page.locator("#p95-list details")
+                        if p95_rows.count():
+                            p95_rows.locator("summary").click()
+                            page.evaluate("window.scrollTo(0, 0)")
+                    if route == "streaming" and live_stream:
+                        if size == "desktop" and theme == "dark":
+                            verify_live_stream(page)
+                        else:
+                            expect(page.locator("#stream-status")).to_contain_text("Đang nhận lô phát lại")
                     if route == "ban-do":
                         expect(page.locator("#fire-key")).to_contain_text("điểm cháy")
                         page.locator("canvas").press("Enter")
@@ -159,7 +211,7 @@ def run(base, selected_pages):
                     page.screenshot(path=path, full_page=True, animations="disabled")
                     screenshots.append(path)
                 expect(page.locator("html")).to_have_attribute("data-theme", theme)
-            if size == "desktop":
+            if size == "desktop" and set(selected_pages) != {"streaming"}:
                 interactions(page, base)
             page.close()
         browser.close()
@@ -173,5 +225,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8765")
     parser.add_argument("--pages", nargs="+", choices=PAGES, default=list(PAGES))
+    parser.add_argument("--live-stream", action="store_true", help="Kiểm tra cảnh báo tự cập nhật khi demo đang phát lại.")
     options = parser.parse_args()
-    run(options.url.rstrip("/"), options.pages)
+    run(options.url.rstrip("/"), options.pages, options.live_stream)

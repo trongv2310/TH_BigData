@@ -7,8 +7,9 @@ const priorities = [
   ['03', 'dinh_dang', 'thoi_gian_q2', 'Định dạng & nén'],
   ['03', 'phan_vung', 'thoi_gian_loc_1_ngay', 'Phân vùng'],
   ['03', 'nhan_ban', 'dung_luong_that', 'Nhân bản HDFS'],
-  ['04', 'shuffle_partitions', 'thoi_gian_job', 'Partitions & AQE'],
-  ['04', 'so_executor', 'thoi_gian_job', 'Spark executors'],
+  ['04', 'shuffle_partitions', 'thoi_gian_job', 'Phân vùng & AQE'],
+  ['04', 'so_executor', 'thoi_gian_job', 'Số executor'],
+  ['06', 'stream', 'do_tre_tb', 'Kafka & Spark'],
 ];
 const unitLabels = {'dong': 'dòng', 'file': 'tệp', 'diem anh': 'điểm ảnh', 'diem chay': 'điểm cháy',
   'ngay': 'ngày', 'o': 'ô', 'mol/m2': 'mol/m²', 'ban ghi': 'bản ghi', 'ban ghi/s': 'bản ghi/s',

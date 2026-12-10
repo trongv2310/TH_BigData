@@ -136,6 +136,11 @@ class Sources:
             ("cells", find("tao_o_ngay", "so_dong_o_ngay", "qa_0_5")),
             ("fires", find("tao_o_ngay", "firms_trong_khung", "qa_0_5")),
             ("coverage", find("do_phu", "ti_le_phu_tb")),
+            ("dry_co", find("co_theo_mua", "co_tb", "mua_kho_t1_t4", "Cả nước")),
+            ("wet_co", find("co_theo_mua", "co_tb", "mua_mua_t6_t10", "Cả nước")),
+            ("clusters", find("kmeans", "k_chon")),
+            ("exceedances", find("nguong", "so_o_ngay", "vuot_nguong")),
+            ("replay_delay", find("stream", "do_tre_tb", "trigger_5s")),
         ]
         status_path = self.docs / "STATUS.md"
         status_text = status_path.read_text(encoding="utf-8-sig") if status_path.is_file() else ""
@@ -144,7 +149,12 @@ class Sources:
         for line in status_text.splitlines():
             if line.startswith("## "):
                 mode = {"xong": "done", "đã xong": "done", "đang làm": "active"}.get(line[3:].strip().lower(), "pending")
-            if line.startswith("- ") and mode != "pending":
+            if mode == "pending":
+                continue
+            table_stage = re.match(r"^\|\s*(\d\d)\s*\|", line)
+            if table_stage:
+                status[table_stage[1]] = mode
+            elif line.startswith("- "):
                 for match in re.finditer(r"\bGĐ\s*(\d\d)(?:\s*[–-]\s*(?:GĐ\s*)?(\d\d))?", line):
                     start, end = int(match[1]), int(match[2] or match[1])
                     for number in range(start, end + 1):
@@ -224,7 +234,7 @@ class Sources:
                 "has_cells": bool(monthly_path or cells_path), "has_fires": bool(fire_path),
                 "fire_count": sum(row[2] for row in fires)}
 
-    def _grid_slice(self, path, period, start, stop, monthly=False, precise=False):
+    def _grid_slice(self, path, period, start, stop, monthly=False, precise=False, land_only=False):
         dataset = open_dataset(path)
         y = column(dataset, "o_lat", "grid_y")
         x = column(dataset, "o_lon", "grid_x")
@@ -236,6 +246,8 @@ class Sources:
         else:
             day = column(dataset, "ngay", "date", "day")
             filter_expr = period_filter(dataset, day, period, start, stop)
+        if land_only and "ty_le_dat_vn" in dataset.schema.names:
+            filter_expr &= ds.field("ty_le_dat_vn") >= 0.5
         table = dataset.to_table(columns=selected, filter=filter_expr)
         if not pixels:
             pixels = "pixel_count"
@@ -351,7 +363,8 @@ class Sources:
                 fresh = seen and seen.tzinfo and 0 <= (datetime.now(timezone.utc) - seen).total_seconds() <= 45
                 streaming = {"status": "replay" if is_demo and fresh else "off", "updated_at": stamp,
                              "latency_seconds": latest.get("do_tre_tb_s"), "p95_seconds": latest.get("do_tre_p95_s"),
-                             "batch": latest.get("batch"), "experiment": latest.get("phuong_an")}
+                             "batch": latest.get("batch"), "experiment": latest.get("phuong_an"),
+                             "batch_alerts": latest.get("so_canh_bao"), "trigger": latest.get("trigger")}
                 seconds = latest.get("giay_xu_ly")
                 if seconds and latest.get("so_ban_ghi") is not None:
                     streaming["rows_per_second"] = latest["so_ban_ghi"] / seconds
@@ -364,17 +377,21 @@ class Sources:
         cluster_cells = self.summary("cum_o")
         forecast = self.summary("hoi_quy_vung_ngay")
         catalog = self.catalog()
+        metrics = self.numbers()
         return {
+            "correlations": self.summary("tuong_quan"),
+            "seasons": [row for row in metrics if row["thi_nghiem"] == "co_theo_mua"],
             "clusters": self.first_summary("cum_tom_tat", "cum", "kmeans_tom_tat", "kmeans"),
             "cluster_cells": [[int(row["o_lat"]), int(row["o_lon"]), int(row["cum"]), None] for row in cluster_cells],
             "models": self.first_summary("hoi_quy_ket_qua", "chi_so_du_bao", "hoi_quy", "ket_qua_hoi_quy", "model_metrics"),
             "forecast": [row for row in forecast if row.get("vung") in {"TP.HCM", "Cả nước"}],
             "predictions": self.first_summary("du_bao_mau", "du_bao", "predictions"),
-            "anomalies": self.first_summary("bat_thuong_mau", "bat_thuong", "vuot_p95", "anomalies", "bat_thuong_thang"),
+            "anomalies": self.summary("bat_thuong_thang") or self.first_summary("bat_thuong_mau", "bat_thuong", "vuot_p95", "anomalies"),
             "threshold_available": bool(self.summary_path("nguong_p95") and self.cells_path()),
             "latest": catalog["days"][-1] if catalog["days"] else None,
+            "first_day": catalog["days"][0] if catalog["days"] else None,
             "figures": self.stage_figures("05", ("cum", "kmeans", "du-bao", "hoi-quy", "p95", "bat-thuong")),
-            "metrics": [row for row in self.numbers() if row["giai_doan"] == "05"],
+            "metrics": [row for row in metrics if row["giai_doan"] == "05"],
         }
 
     def anomalies_on(self, day):
@@ -393,7 +410,7 @@ class Sources:
         by_cell = {(int(row["o_lat"]), int(row["o_lon"])): row for row in rows}
         start, stop = period_bounds(day)
         findings = []
-        for iy, ix, value, _ in self._grid_slice(cells, day, start, stop, precise=True):
+        for iy, ix, value, _ in self._grid_slice(cells, day, start, stop, precise=True, land_only=True):
             threshold = by_cell.get((iy, ix))
             if not threshold:
                 continue

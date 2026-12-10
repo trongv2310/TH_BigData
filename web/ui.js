@@ -10,10 +10,11 @@ export function dateLabel(date) {
   const [year, month, day] = String(date).slice(0, 10).split('-');
   return day ? day + '/' + month + '/' + year : month ? month + '/' + year : year;
 }
-export const timeLabel = value => {
+export const timeLabel = (value, withSeconds = false) => {
   const stamp = value ? new Date(value) : null;
   return stamp && Number.isFinite(stamp.getTime())
-    ? stamp.toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric'}) : '—';
+    ? stamp.toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit',
+      ...(withSeconds ? {second: '2-digit'} : {}), day: '2-digit', month: '2-digit', year: 'numeric'}) : '—';
 };
 
 export async function get(path, signal) {
