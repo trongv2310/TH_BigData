@@ -1,0 +1,76 @@
+# Dữ liệu nguồn, dữ liệu xuất và tệp sinh ra khi chạy
+/data/
+/data_check/
+*.nc
+*.nc4
+*.h5
+*.hdf5
+*.parquet
+*.orc
+*.csv
+*.csv.gz
+*.jsonl
+!/metrics/so_do.jsonl
+
+# Khoá và thông tin đăng nhập
+.env
+.env.*
+.netrc
+_netrc
+*.token
+*_token
+*_token.txt
+*key*.txt
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials.json
+
+# Tài liệu môn học và thư mục dùng riêng trên máy
+/Requirement.txt
+/QD Do an*.docx
+/docs/tuan*/
+yeu-cau-mon.md
+/SlideDeXuat/backup/
+/ISO/
+/VirtualMachine/
+/evidence/
+/ex1/
+/setup/
+/tools/
+*.iso
+*.vdi
+*.vhd
+*.vhdx
+*.vmdk
+*.ova
+
+# Chỉ công khai bản đề xuất và báo cáo của nhóm
+*.pdf
+*.docx
+*.pptx
+!/SlideDeXuat/Slide_DeXuat_DoAn_BigData_CO_VeTinh.pdf
+!/SlideDeXuat/Slide_DeXuat_DoAn_BigData_CO_VeTinh.pptx
+!/docs/bao-cao/Nhom4_BaoCao_DoAn_BigData_CO.docx
+!/docs/bao-cao/Nhom4_BaoCao_DoAn_BigData_CO.pdf
+!/docs/bao-cao/Nhom4_Slide_BaoCao_BigData_CO.pdf
+!/docs/bao-cao/Nhom4_Slide_BaoCao_BigData_CO.pptx
+
+# Môi trường và bộ nhớ đệm
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+playwright-report/
+test-results/
+*.log
+~$*
