@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- Cấu hình YARN cho đồ án CO vệ tinh. Chép vào ~/hadoop/etc/hadoop/yarn-site.xml bằng infra/cai_yarn.sh (có sao lưu bản cũ). -->
+<configuration>
+  <property><name>yarn.nodemanager.aux-services</name><value>mapreduce_shuffle</value></property>
+  <!-- RAM và vcore NodeManager được cấp cho container (bài thực hành tuần 2: 4096 MB, 2 vcore) -->
+  <property><name>yarn.nodemanager.resource.memory-mb</name><value>4096</value></property>
+  <property><name>yarn.nodemanager.resource.cpu-vcores</name><value>2</value></property>
+  <property><name>yarn.scheduler.maximum-allocation-mb</name><value>4096</value></property>
+  <!-- mặc định 1024: executor 1 GB + 384 MB overhead bị làm tròn lên 2048 MB, phí RAM -->
+  <property><name>yarn.scheduler.minimum-allocation-mb</name><value>128</value></property>
+  <!-- Java 8 xin nhiều bộ nhớ ảo; tắt kiểm tra bộ nhớ ảo để container không bị kill oan (vẫn kiểm tra RAM thật) -->
+  <property><name>yarn.nodemanager.vmem-check-enabled</name><value>false</value></property>
+</configuration>

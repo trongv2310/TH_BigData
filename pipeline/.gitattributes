@@ -1,0 +1,3 @@
+# Giữ LF cho mọi file: script .sh chạy trong WSL sẽ hỏng nếu bị đổi sang CRLF
+* text=auto eol=lf
+*.png binary

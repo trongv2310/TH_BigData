@@ -1,0 +1,39 @@
+# Dữ liệu và số đo nằm ngoài repo này (thư mục gốc đồ án), chặn thêm cho chắc
+*.nc
+*.nc4
+*.h5
+*.hdf5
+*.parquet
+*.orc
+*.csv
+*.csv.gz
+*.jsonl
+data/
+metrics/
+
+# Khoá, tài khoản
+.env
+.env.*
+*.token
+*_token
+*_token.txt
+*key*.txt
+*.pem
+*.key
+.netrc
+_netrc
+
+# Python, Spark
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+spark-warehouse/
+metastore_db/
+derby.log
+checkpoint*/
+*.log
