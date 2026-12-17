@@ -1,0 +1,36 @@
+__pycache__/
+*.py[cod]
+.venv/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+playwright-report/
+test-results/
+dist/
+
+# Dữ liệu xuất từ pipeline
+data/
+metrics/
+*.nc
+*.nc4
+*.h5
+*.hdf5
+*.parquet
+*.orc
+*.csv
+*.csv.gz
+*.jsonl
+
+# Khoá, tài khoản
+.env
+.env.*
+*.token
+*_token
+*_token.txt
+*key*.txt
+*.pem
+*.key
+.netrc
+_netrc
