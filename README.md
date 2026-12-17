@@ -12,3 +12,7 @@ Code của đồ án giám sát CO trên Việt Nam từ vệ tinh. Tài liệu 
 | `tools/ve_so_do_luong.py` | vẽ `../docs/hinh/luong-tong.png` |
 
 Repo này không chứa dữ liệu, số đo hay khoá (xem `.gitignore`).
+
+## Công cụ hỗ trợ
+
+Trong quá trình làm đồ án, nhóm có dùng Claude (Anthropic) để hỗ trợ viết code và tài liệu.
