@@ -5,7 +5,8 @@ Chạy trong WSL (cần kafka-python, h5py, pandas):
     python3 pipeline/stream/producer_phat_lai.py --thang 2025-03 --toc-do 5000
     python3 pipeline/stream/producer_phat_lai.py --thang 2025-03 --toc-do 200 --lap   # demo: chậm, lặp vô hạn
 
-Bản ghi: {"t": giờ quét UTC, "qd": quỹ đạo, "lat", "lon", "co" (mol/m²), "qa", "u", "v" (gió ECMWF 10 m), "gui": giờ gửi (epoch s)}.
+Bản ghi: {"t": giờ quét UTC, "qd": quỹ đạo, "lat", "lon", "co" (mol/m²), "qa", "u", "v" (gió ECMWF 10 m), "gui": giờ gửi (epoch s),
+"nguon": "phat_lai"} (producer_nrt.py gửi cùng schema với "nguon": "nrt" và các mốc giờ thật).
 "gui" dùng để consumer tính độ trễ trong hệ thống.
 """
 import argparse
@@ -49,7 +50,7 @@ def main():
                 p.send(a.topic, {"t": t_s[i], "qd": int(qd), "lat": round(float(lat), 4), "lon": round(float(lon), 4),
                                  "co": float(co), "qa": round(float(qa), 2),
                                  "u": None if u != u else round(float(u), 2), "v": None if v != v else round(float(v), 2),
-                                 "gui": time.time()})
+                                 "gui": time.time(), "nguon": "phat_lai"})
                 tong += 1
                 if a.toc_do > 0:   # giữ đúng nhịp: chờ nếu gửi nhanh hơn tốc độ đặt
                     du = tong / a.toc_do - (time.time() - t0)

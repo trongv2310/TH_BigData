@@ -1,6 +1,6 @@
 """
 GĐ08: chụp ảnh minh chứng các giao diện web khi cụm đang chạy (HDFS, YARN, Spark UI của luồng, dashboard).
-Cần: cụm đã bật (`bat.sh`), demo streaming đang chạy (`demo_stream.sh bat`), app đang chạy (`app/chay.ps1`).
+Cần: cụm đã bật (`bat.sh`), demo streaming đang chạy (`demo_stream.sh bat` hoặc `bat_that`), app đang chạy (`app/chay.ps1`).
 
     python pipeline/tools/chup_minh_chung.py --app-id application_1797483558259_0001
 
@@ -45,7 +45,8 @@ def main():
         ("spark-streaming-chi-tiet", f"{spark}/StreamingQuery/", "table", None, 1400),
         ("spark-jobs", f"{spark}/jobs/", "#completedJob-table, table", None, 1000),
         ("spark-executors", f"{spark}/executors/", "#active-executors-table tbody tr", None, 900),
-        ("app-streaming", "http://127.0.0.1:8765/#streaming", "#refresh-stream", None, 1300),
+        ("app-streaming", "http://127.0.0.1:8765/#streaming?nguon=phat_lai", "#refresh-stream", None, 1300),
+        ("app-du-lieu-that", "http://127.0.0.1:8765/#streaming?nguon=that", '#nrt-map canvas[data-ready="true"]', None, 1300),
         ("app-tong-quan", "http://127.0.0.1:8765/#tong-quan", 'canvas[data-ready="true"]', None, 1100),
         ("app-ban-do", "http://127.0.0.1:8765/#ban-do", 'canvas[data-ready="true"]', None, 1100),
         ("app-phan-tich", "http://127.0.0.1:8765/#phan-tich", ".card", None, 1300),

@@ -15,7 +15,7 @@ Hai cách gõ lệnh `bash`:
 2. **Một dòng từ PowerShell** (không cần mở Ubuntu): bọc lệnh `bash ...` như sau, ví dụ bật demo streaming:
 
    ```powershell
-   wsl -d Ubuntu-22.04 -- bash -c "cd /mnt/f/HK1_Nam04/TH_BigData && bash pipeline/infra/demo_stream.sh bat"
+   wsl -d Ubuntu-22.04 -- bash -c "cd /mnt/f/HK1_Nam04/TH_BigData && bash pipeline/infra/demo_stream.sh bat_that"
    ```
 
    Các tiến trình nền (HDFS, YARN, Kafka, consumer, producer) được tách khỏi phiên `wsl` nên vẫn chạy sau khi lệnh trả về.
@@ -52,12 +52,37 @@ Mỗi bước in thời gian. Có giai đoạn `kt` thì cuối cùng in bảng 
 
 Trong lúc chạy, mở YARN http://localhost:8088 để thấy job Spark và số executor.
 
-## 3. Bật demo streaming (~35 giây khi cụm đã bật; ~1,7 phút nếu chưa bật, vì `bat` bật luôn HDFS, YARN, Kafka)
+## 3. Bật demo streaming
+
+Có hai chế độ, dùng chung topic Kafka nên mỗi lúc chỉ chạy một; bật chế độ này sẽ tự dừng chế độ kia.
+
+### 3a. Dữ liệu thật (chính, ~2,5 phút từ khi cụm tắt: đo 147 s)
+
+```bash
+bash pipeline/infra/demo_stream.sh bat_that     # HDFS, YARN, Kafka, consumer Spark, producer hỏi NASA mỗi 10 phút
+bash pipeline/infra/demo_stream.sh trang_thai   # chế độ, lượt bay thật gần nhất (giờ chụp), lượt kế tiếp dự kiến
+```
+
+Producer nạp bù các lượt bay của 3 ngày gần nhất (tải ~30 s mỗi file, 4–6 file, chạy nền khoảng 3–4 phút), sau đó cứ 10 phút hỏi NASA một lần.
+Lượt bay qua Việt Nam có một lần mỗi ngày, chụp khoảng 12:45–14:30 giờ VN; file có trên NASA sau đó 45–60 phút.
+Muốn thấy lượt bay của chính hôm nay thì bật trước giờ NASA công bố và xem sau khoảng 14:30. Tiến độ: `tail -f /tmp/co_vetinh_nrt_producer.log`.
+Cần token Earthdata ở `~/.earthdata_token` (WSL) hoặc `C:\Users\<tên>\.earthdata_token`; producer tự tìm, không in token.
+Lần bật sau không gửi lại lượt bay đã gửi (danh sách trong `data/app/stream/nrt/granule.jsonl`).
+
+Trên app: màn "Gần thời gian thực", chọn **Dữ liệu thật** ở góc phải. Thẻ trên cùng là giờ chụp của lượt bay gần nhất;
+bản đồ là cột CO lượt bay đó, viền đỏ là ô đất liền vượt ngưỡng P95, chấm vàng là điểm cháy FIRMS 24 giờ qua.
+Khi chưa có lượt mới, dòng "Lượt kế tiếp (ước tính)" cho biết giờ chụp và giờ có trên NASA dự kiến.
+
+### 3b. Phát lại 03/2025 (dự phòng, ~35 giây khi cụm đã bật; ~1,7 phút nếu chưa bật)
+
+Dùng khi mạng hoặc NASA có sự cố, hoặc khi cần cho thấy luồng dày (1.000 bản ghi/giây).
 
 ```bash
 bash pipeline/infra/demo_stream.sh bat          # bật Kafka, consumer Spark, producer phát lại dữ liệu 03/2025
 bash pipeline/infra/demo_stream.sh trang_thai   # xem số cảnh báo và 3 cảnh báo mới nhất
 ```
+
+Trên app chọn **Phát lại** ở màn "Gần thời gian thực".
 
 Cảnh báo ghi thêm vào `data/app/stream/canh_bao.jsonl` mỗi 10 giây (cảnh báo đầu tiên sau khoảng 1 phút).
 Producer phát lại 1.000 bản ghi/giây, hết tháng 03/2025 trong ~6,5 phút rồi lặp lại. Chỉ ô có ≥ 50% đất liền VN mới được cảnh báo.
@@ -67,7 +92,7 @@ Spark UI của luồng: **http://localhost:8088/proxy/<application_id>/** (dòng
 Lấy `application_id` (dạng `application_1796942915549_0001`) bằng một trong hai cách:
 mở YARN http://localhost:8088, tìm dòng tên `co_vetinh_stream_canh_bao`; hoặc gõ `yarn application -list` trong Ubuntu.
 Không dùng `localhost:4040`: trang đó chuyển tiếp sang tên máy trong WSL (`...localdomain:8088`) mà Windows không phân giải được.
-Đây là chế độ phát lại: dữ liệu cũ được gửi lại như thể vừa về; khi chạy thật, cảnh báo sẽ đến sau lúc vệ tinh chụp khoảng 1 giờ (NASA xử lý mất ~0,9 giờ).
+Chế độ phát lại gửi dữ liệu cũ như thể vừa về. Chế độ dữ liệu thật đo được trễ NASA 43–51 phút (lượt 16–17/12) cộng trễ xử lý ~40 giây.
 
 ## 4. Mở app dashboard (vài giây)
 
@@ -82,7 +107,7 @@ Mở http://127.0.0.1:8765 (QA đo: app lên sau 2,8 s). Màn "Gần thời gian
 ## 5. Tắt hết (~25 giây)
 
 ```bash
-bash pipeline/infra/demo_stream.sh tat   # dừng producer, consumer, Kafka
+bash pipeline/infra/demo_stream.sh tat   # dừng producer (cả hai chế độ), consumer, Kafka
 bash pipeline/infra/tat.sh               # dừng YARN, HDFS
 ```
 
@@ -105,5 +130,7 @@ Dữ liệu trên HDFS vẫn còn; lần sau chỉ cần bật lại từ bướ
 | `demo_stream.sh bat` báo `producer đã dừng` | Kafka chưa trả lời, hoặc thiếu thư viện Python trong WSL | đọc 5 dòng log in ra (đầy đủ ở `/tmp/co_vetinh_demo_producer.log`); `demo_stream.sh tat` rồi `bat` lại |
 | Mở Spark UI ra trang lỗi `...localdomain` không tìm thấy | dùng link `localhost:4040` | dùng `http://localhost:8088/proxy/<application_id>/` (mục 3) |
 | Màn Hệ thống của app hiện thời gian chạy lại ngắn bất thường | chạy `chay_tat_ca.sh` một phần kèm `--ghi-so-do` | lần đủ bộ mới là số chính; xoá dòng thừa phải hỏi nhóm trước, hoặc chạy lại đủ bộ |
+| `trang_thai` có dòng "Lỗi gần nhất ... 502" | máy chủ NASA GES DISC tạm lỗi | không cần làm gì: vòng hỏi sau (10 phút) tải lại file chưa tải được |
+| Chế độ dữ liệu thật chưa có lượt bay hôm nay | chưa tới giờ NASA công bố (~13:35–14:30) | xem dòng "Lượt kế tiếp (ước tính)"; lượt của các ngày trước vẫn xem được trong ô "Lượt bay" |
 | App không thấy cảnh báo mới | demo chưa bật hoặc consumer đã dừng | `demo_stream.sh trang_thai`; nếu "consumer: tắt" thì `tat` rồi `bat` lại |
 | Tải lại dữ liệu (`chay_tat_ca.sh` không có `--bo-qua-tai`) báo 401/403 | token Earthdata hết hạn hoặc Harmony báo EULA giả | tạo token mới lưu vào `%USERPROFILE%\.earthdata_token`; lỗi 403 lẻ tẻ thì script tự thử lại |

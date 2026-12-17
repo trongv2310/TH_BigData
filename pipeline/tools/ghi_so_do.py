@@ -8,7 +8,7 @@ Phần ghi chỉ dùng thư viện chuẩn, chạy được cả trong WSL chưa
 Một bản ghi gồm:
     thoi_diem   lúc ghi, giờ máy kèm múi giờ (2026-12-10T15:30:12+07:00)
     lan_chay    mã lần chạy, các bản ghi của cùng một tiến trình có chung mã
-    giai_doan   "00".."08", khớp tên file docs/nhat-ky/NN-*.md
+    giai_doan   "00".."09", khớp tên file docs/nhat-ky/NN-*.md
     thi_nghiem  tên thí nghiệm, chữ thường không dấu (dinh_dang_luu_tru)
     phuong_an   phương án đang đo (parquet_zstd); để "" nếu không so sánh
     chi_so      tên chỉ số (dung_luong, thoi_gian_chay...)

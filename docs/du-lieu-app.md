@@ -113,4 +113,19 @@ Consumer Spark Structured Streaming (`pipeline/stream/consumer_canh_bao.py`) **t
 | `stream/cu/*_truoc_mat_na_vn.jsonl` | cảnh báo và số đo của demo trước 11/12 (chưa lọc ô VN, 74,9% cảnh báo rơi ra biển hoặc nước láng giềng); giữ để đối chiếu |
 
 Tổng kết thí nghiệm streaming (độ trễ, thông lượng) nằm trong `metrics/so_do.jsonl`, giai đoạn `06`, thí nghiệm `stream`.
-Chế độ demo là **phát lại** dữ liệu 03/2025 như thể vừa về; cảnh báo thật sẽ trễ thêm ~0,9 giờ do NASA (đo ở GĐ00).
+Các file trên là của chế độ **phát lại** dữ liệu 03/2025 (`demo_stream.sh bat`). Chế độ dữ liệu thật ghi riêng vào `stream/nrt/` (mục dưới).
+
+## Dữ liệu thật GĐ09 (`data/app/stream/nrt/`, QD-011)
+
+Bật bằng `bash pipeline/infra/demo_stream.sh bat_that`. `stream/che_do.json` ghi chế độ đang chạy (`nrt`, `phat_lai`, `tat`). API: `/api/stream/nrt`, `/api/stream/nrt/map?orbit=<quỹ đạo>|day=YYYY-MM-DD&fires=true`.
+
+| File | Ghi bởi | Nội dung |
+|---|---|---|
+| `granule.jsonl` | `producer_nrt.py` | mỗi granule NRTI đã gửi (cũng là danh sách chống gửi trùng): `ten`, `quy_dao`, `bat_dau`/`ket_thuc` (UTC), `san_xuat`, `cmr` (lúc có trên CMR), `chup_vn_tu`/`chup_vn_den` (giờ chụp phần trong khung VN), `phat_hien`, `tai_xong`, `gui_xong`, `nap_bu`, `so_diem`, `so_diem_qa`, `mb_tai`, `giay_tai`, `tre_nasa_phut` |
+| `trang_thai.json` | `producer_nrt.py` | lần hỏi CMR gần nhất và kế tiếp, số granule, `luot_ke_tiep` (quỹ đạo, giờ chụp dự kiến UTC, căn cứ), `firms`, `loi_cuoi` |
+| `firms_24h.json` | `producer_nrt.py` | điểm cháy FIRMS 24 giờ trong khung: `diem` = [lat, lon, giờ chụp UTC, vệ tinh, độ tin cậy, FRP MW], số điểm theo nguồn |
+| `canh_bao.jsonl` | consumer | như cảnh báo phát lại, thêm `nguon` = `nrt`, `nap_bu`, `tre_nasa_s` (chụp → có trên CMR), `tre_he_thong_s` (có trên CMR → cảnh báo; rỗng nếu nạp bù), `tre_xu_ly_s` (producer thấy file → cảnh báo), `tre_tong_s` |
+| `o_luot.jsonl` | consumer | mọi ô quỹ đạo × ô của dữ liệu thật mỗi micro-batch: `qd`, `ngay_vn`, `o_lat`, `o_lon`, `tong_co`, `so_diem`, `chup_utc`, `nguong`, `trong_vn`, `batch`; cộng `tong_co`/`so_diem` theo quỹ đạo × ô ra CO trung bình |
+| `so_do_stream.jsonl` | consumer | số đo micro-batch như phát lại, thêm `tre_nasa_tb_s`, `tre_xu_ly_tb_s`, `tre_he_thong_tb_s`, `ti_le_nap_bu`, `granule` |
+
+Tổng kết theo lượt bay và ghi số đo (giai đoạn `09`, thí nghiệm `du_lieu_that`): `python pipeline/tools/tong_ket_nrt.py [--ghi-so-do]`.

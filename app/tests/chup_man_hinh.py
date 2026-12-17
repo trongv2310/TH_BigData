@@ -15,6 +15,7 @@ PAGES = {
     "diem-chay": ("CO & điểm cháy", '#fire-map canvas[data-ready="true"]'),
     "phan-tich": ("Phân tích & ML", ".card"),
     "streaming": ("Gần thời gian thực", "#refresh-stream"),
+    "streaming-that": ("Gần thời gian thực", "#refresh-stream"),
     "he-thong": ("Hệ thống Big Data", "#metric-grid table"),
     "nhat-ky": ("Nhật ký", ".journal-body"),
 }
@@ -162,7 +163,7 @@ def stream_interactions(page, base):
     pattern = "**/api/analysis/stream"
     page.route(pattern, lambda route: route.fulfill(json=state))
     try:
-        page.goto(base + "/#streaming")
+        page.goto(base + "/#streaming?nguon=phat_lai")
         filter_toggle = page.get_by_role("checkbox", name="Chỉ hiện vượt ≥ 1%")
         expect(filter_toggle).to_be_checked()
         expect(page.locator("#stream-alerts tbody tr")).to_have_count(1)
@@ -216,8 +217,8 @@ def verify_live_stream(page):
     print(f"Streaming tự cập nhật lô {host.get_attribute('data-updated')} và cảnh báo {host.get_attribute('data-latest-alert')}.")
 
 
-def run(base, selected_pages, live_stream=False, suffix=""):
-    output = ROOT / "docs" / "screenshots"
+def run(base, selected_pages, live_stream=False, suffix="", output=None):
+    output = Path(output) if output else ROOT / "docs" / "screenshots"
     output.mkdir(parents=True, exist_ok=True)
     screenshots = []
     load_times = []
@@ -256,8 +257,9 @@ def run(base, selected_pages, live_stream=False, suffix=""):
                             "ban-do": "?fires=1",
                             "he-thong": "?stage=03&experiment=dinh_dang&metric=thoi_gian_q2",
                             "nhat-ky": "?stage=04",
+                            "streaming": "?nguon=phat_lai",
                         }
-                        destination = route + examples.get(route, "")
+                        destination = "streaming?nguon=that" if route == "streaming-that" else route + examples.get(route, "")
                         page.goto(base + "/#" + destination, wait_until="domcontentloaded")
                     check_page(page, route, title, marker)
                     if route == "phan-tich":
@@ -271,6 +273,12 @@ def run(base, selected_pages, live_stream=False, suffix=""):
                             verify_live_stream(page)
                         else:
                             expect(page.locator("#stream-status")).to_contain_text("Đang nhận lô phát lại")
+                    if route == "streaming-that":
+                        expect(page.locator(".page-head .segment button[aria-pressed=true]")).to_have_text("Dữ liệu thật")
+                        if page.locator("#nrt-passes").count():
+                            expect(page.locator('#nrt-map canvas[data-ready="true"]')).to_be_visible()
+                            expect(page.locator("main .kpi-value").first).not_to_have_text("—")
+                            page.evaluate("window.scrollTo(0, 0)")
                     if route == "ban-do":
                         expect(page.locator("#fire-key")).to_contain_text("điểm cháy")
                         page.locator("canvas").press("Enter")
@@ -294,7 +302,7 @@ def run(base, selected_pages, live_stream=False, suffix=""):
                         page.keyboard.press("Escape")
                     screenshots.append(path)
                 expect(page.locator("html")).to_have_attribute("data-theme", theme)
-            if size == "desktop" and set(selected_pages) != {"streaming"}:
+            if size == "desktop" and not set(selected_pages) <= {"streaming", "streaming-that"}:
                 interactions(page, base)
             page.close()
         browser.close()
@@ -310,5 +318,6 @@ if __name__ == "__main__":
     parser.add_argument("--pages", nargs="+", choices=PAGES, default=list(PAGES))
     parser.add_argument("--live-stream", action="store_true", help="Kiểm tra cảnh báo tự cập nhật khi demo đang phát lại.")
     parser.add_argument("--qa", action="store_true", help="Ghi ảnh kiểm tra QA riêng với hậu tố -qa.")
+    parser.add_argument("--ra", help="Thư mục ghi ảnh (mặc định docs/screenshots).")
     options = parser.parse_args()
-    run(options.url.rstrip("/"), options.pages, options.live_stream, "-qa" if options.qa else "")
+    run(options.url.rstrip("/"), options.pages, options.live_stream, "-qa" if options.qa else "", options.ra)

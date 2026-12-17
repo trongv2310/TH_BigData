@@ -20,8 +20,9 @@ function connectMap(host, boundary, signal, onCell, colors) {
 }
 
 export async function overview(main, query, signal) {
-  const data = await get('overview', signal);
+  const [data, live] = await Promise.all([get('overview', signal), get('stream/nrt', signal).catch(() => null)]);
   if (signal.aborted) return;
+  const recent = live?.latest;
   const values = data.kpi;
   const val = name => values[name]?.gia_tri;
   const storage = val('raw') == null || val('parquet') == null ? '—' : number(val('raw'), 1) + ' → ' + number(val('parquet'), 1);
@@ -61,6 +62,12 @@ export async function overview(main, query, signal) {
         '"><span>' + e(label) + (note ? '<br><small>' + e(note) + '</small>' : '') +
         '</span><strong>' + number(value, digits) + unit + '</strong></a>').join('') +
       '</div></section>' : '') +
+    (recent ? '<section class="card" id="overview-live">' + cardHead('Dữ liệu thật mới nhất', 'Sentinel-5P NRTI · lượt bay qua Việt Nam',
+      '<a class="button" href="#streaming?nguon=that">Xem</a>') +
+      '<div class="stage-list"><a class="result-item" href="#streaming?nguon=that"><span>Giờ chụp · quỹ đạo ' + e(String(recent.quy_dao)) +
+      '</span><strong>' + e(timeLabel(recent.captured)) + '</strong></a>' +
+      '<a class="result-item" href="#streaming?nguon=that"><span>Ô đất liền vượt P95</span><strong>' + number(recent.alerts) + '</strong></a>' +
+      '<a class="result-item" href="#ban-do?period=nrt"><span>Trễ NASA</span><strong>' + number(recent.nasa_minutes, 0) + ' phút</strong></a></div></section>' : '') +
     '<section class="card">' + cardHead('Nguồn quan trắc') +
     '<div class="tile-list"><span class="badge">Sentinel-5P</span><span class="badge">NASA FIRMS</span><span class="badge">Open-Meteo</span></div>' +
     '<p class="small muted">Giá trị trên bản đồ là cột CO trong khí quyển, đơn vị mol/m².</p></section></div></div>';
@@ -76,10 +83,14 @@ export async function overview(main, query, signal) {
 }
 
 export async function coMap(main, query, signal) {
-  const [catalog, boundary] = await Promise.all([get('map/catalog', signal), getBoundary()]);
+  const [catalog, boundary, live] = await Promise.all([get('map/catalog', signal), getBoundary(),
+    get('stream/nrt', signal).catch(() => null)]);
   if (signal.aborted) return;
-  let mode = query.get('period')?.length === 7 ? 'month' : 'day';
-  let dates = mode === 'month' ? catalog.months : catalog.days;
+  const liveDays = [...(live?.days || [])].reverse();
+  const steps = liveDays.length ? [...periods, ['nrt', 'Dữ liệu thật']] : periods;
+  const datesFor = value => value === 'month' ? catalog.months : value === 'nrt' ? liveDays : catalog.days;
+  let mode = query.get('period') === 'nrt' && liveDays.length ? 'nrt' : query.get('period')?.length === 7 ? 'month' : 'day';
+  let dates = datesFor(mode);
   let index = Math.max(0, dates.indexOf(query.get('period')));
   if (!dates.includes(query.get('period'))) index = Math.max(0, dates.length - 1);
   let mapRequest;
@@ -89,7 +100,7 @@ export async function coMap(main, query, signal) {
   main.innerHTML = heading('Bản đồ CO', 'Lưới 0,1° · Sentinel-5P TROPOMI và NASA FIRMS') +
     '<div class="layout"><section class="card flush">' + cardHead('Việt Nam', 'Chọn ô lưới để xem chuỗi thời gian',
       '<span id="map-count" class="badge" aria-live="polite">Đang tải</span>') +
-    '<div class="period-controls"><div class="controls">' + segment('Bước thời gian', periods, mode) +
+    '<div class="period-controls"><div class="controls">' + segment('Bước thời gian', steps, mode) +
     '<label class="toggle"><input id="map-fires" type="checkbox"' + (query.get('fires') === '1' ? ' checked' : '') +
     (catalog.has_fires ? '' : ' disabled') + '> Điểm cháy FIRMS</label></div>' +
     '<div class="slider"><label for="map-time">Ngày / tháng</label><input type="range" id="map-time" min="0" aria-describedby="map-period">' +
@@ -152,13 +163,16 @@ export async function coMap(main, query, signal) {
     mapRequest = new AbortController();
     const request = mapRequest.signal;
     try {
-      const data = period ? await get('map/slice?period=' + period + '&fires=' + toggle.checked, request)
-        : {cells: [], fires: [], fire_count: 0};
+      const path = mode === 'nrt' ? 'stream/nrt/map?day=' + period + '&fires=' + (toggle.checked && period === liveDays.at(-1))
+        : 'map/slice?period=' + period + '&fires=' + toggle.checked;
+      const data = period ? await get(path, request) : {cells: [], fires: [], fire_count: 0};
       if (request.aborted || signal.aborted) return;
       map.set(data);
-      count.textContent = data.cells.length ? number(data.cells.length) + ' ô có CO' : 'Chưa có CO';
-      fireKey.hidden = !toggle.checked;
-      fireKey.textContent = '● ' + number(data.fire_count) + (mode === 'month' ? ' điểm cháy · gộp theo ô' : ' điểm cháy');
+      count.textContent = data.cells.length ? number(data.cells.length) + ' ô có CO' + (mode === 'nrt' ? ' · dữ liệu thật' : '') : 'Chưa có CO';
+      fireKey.hidden = !toggle.checked && mode !== 'nrt';
+      fireKey.textContent = mode === 'nrt' ? (!toggle.checked ? 'Viền đỏ: ô đất liền vượt P95' : period === liveDays.at(-1) ? '● ' + number(data.fire_count) + ' điểm cháy FIRMS 24 giờ qua · viền đỏ: vượt P95'
+        : 'FIRMS 24 giờ chỉ vẽ cho ngày mới nhất · viền đỏ: vượt P95') :
+        '● ' + number(data.fire_count) + (mode === 'month' ? ' điểm cháy · gộp theo ô' : ' điểm cháy');
     } catch (error) {
       if (!request.aborted && !signal.aborted) {
         map.set({cells: [], fires: []});
@@ -177,7 +191,7 @@ export async function coMap(main, query, signal) {
   wireSegment(main.querySelector('.segment'), value => {
     const previous = dates[index];
     mode = value;
-    dates = mode === 'month' ? catalog.months : catalog.days;
+    dates = datesFor(mode);
     const match = mode === 'month' ? dates.indexOf(previous?.slice(0, 7)) :
       dates.findLastIndex(day => day.startsWith(previous || ''));
     index = match < 0 ? Math.max(0, dates.length - 1) : match;
@@ -498,9 +512,156 @@ function newBatchRun(batches, i) {
 }
 
 export async function stream(main, query, signal) {
-  main.innerHTML = heading('Gần thời gian thực', 'Kafka và Spark Structured Streaming') +
+  const live = await get('stream/nrt', signal).catch(() => null);
+  if (signal.aborted) return;
+  const asked = query.get('nguon');
+  const hasLive = Boolean(live && (live.passes.length || live.running));
+  let source = ['that', 'phat_lai'].includes(asked) ? asked : live?.mode === 'phat_lai' || !hasLive ? 'phat_lai' : 'that';
+  main.innerHTML = heading('Gần thời gian thực', 'Kafka và Spark Structured Streaming',
+    segment('Nguồn dữ liệu', [['that', 'Dữ liệu thật'], ['phat_lai', 'Phát lại']], source)) +
     '<div id="stream-body">' + empty('Đang đọc trạng thái') + '</div>';
   const host = main.querySelector('#stream-body');
+  let view;
+  const show = first => {
+    view?.abort();
+    view = new AbortController();
+    host.dataset.source = source;
+    host.innerHTML = empty('Đang đọc trạng thái');
+    (source === 'that' ? liveStream : replayStream)(host, view.signal, first).catch(error => {
+      if (!view.signal.aborted) host.innerHTML = empty('Không đọc được dữ liệu streaming', error.message, 'error');
+    });
+  };
+  signal.addEventListener('abort', () => view?.abort(), {once: true});
+  wireSegment(main.querySelector('.page-head .segment'), value => {
+    source = value;
+    history.replaceState(null, '', '#streaming?nguon=' + source);
+    show();
+  });
+  show(live);
+}
+
+function duration(seconds) {
+  if (!Number.isFinite(seconds)) return '—';
+  return seconds < 120 ? number(seconds, 0) + ' giây' : number(seconds / 60, 1) + ' phút';
+}
+
+const clock = value => timeLabel(value).split(' ')[0];
+
+async function liveStream(host, signal, first) {
+  const boundary = await getBoundary();
+  let data = first || await get('stream/nrt', signal);
+  let orbit = null;
+  let fires = true;
+  let timer;
+  let mapRequest;
+  let map;
+  let signature;
+  signal.addEventListener('abort', () => { clearTimeout(timer); mapRequest?.abort(); }, {once: true});
+
+  function paint() {
+    const latest = data.latest;
+    const live = data.latest_live;
+    const next = data.next_pass;
+    const state = data.state || {};
+    const selected = data.passes.find(item => item.quy_dao === orbit) || latest;
+    orbit = selected?.quy_dao ?? null;
+    const status = data.running ? ['done', 'Đang hỏi NASA mỗi ' + number((state.chu_ky_s || 600) / 60) + ' phút']
+      : data.mode === 'nrt' ? ['bad', 'Producer không phản hồi'] : ['', 'Producer dữ liệu thật đang tắt'];
+    const delays = data.passes.map(item => item.nasa_minutes).filter(Number.isFinite);
+    const expected = next ? Date.parse(next.chup_du_kien) : NaN;
+    // chỉ hiện lượt kế tiếp khi nó chưa có trong dữ liệu (lượt gần nhất cũ hơn mốc dự kiến)
+    const waiting = Number.isFinite(expected) && (!latest || expected > Date.parse(latest.captured) + 3600e3);
+    const window = delays.length ? [Math.min(...delays), Math.max(...delays)] : [45, 65];
+    const nextText = waiting ? 'chụp khoảng ' + timeLabel(next.chup_du_kien) + ', có trên NASA khoảng ' +
+      clock(new Date(expected + window[0] * 60e3)) + '–' + clock(new Date(expected + window[1] * 60e3)) : '';
+    const alerts = data.alerts.filter(row => row.quy_dao === orbit).sort((a, b) => b.vuot_pct - a.vuot_pct);
+    const alertRows = alerts.map(row => [
+      e(satelliteTime(row.gio_quet_utc)),
+      '<b>' + e(row.tinh || row.vung_trong_tam || row.vung || '—') + '</b>' +
+        (row.vung_trong_tam && row.tinh ? '<br><small class="muted">' + e(row.vung_trong_tam) + '</small>' : ''),
+      e(number(row.co_tb, 5) + ' / ' + number(row.nguong, 5)),
+      e(number(row.vuot_pct, 1) + '%'),
+    ]);
+    const alertHeaders = ['Giờ chụp', 'Tỉnh', 'Cột CO / P95', 'Mức vượt'];
+    const passRows = data.passes.map(item => [
+      e(timeLabel(item.captured)), e(String(item.quy_dao)), e(number(item.pixels)), e(number(item.alerts)),
+      e(number(item.nasa_minutes, 0) + ' phút'), e(duration(item.processing_seconds)),
+      e(item.system_seconds == null ? '—' : duration(item.system_seconds)),
+      item.backfill ? 'Nạp bù' : '<span class="badge done">Trực tiếp</span>',
+    ]);
+    const options = data.passes.filter(item => item.cells).map(item => '<option value="' + item.quy_dao + '"' +
+      (item.quy_dao === orbit ? ' selected' : '') + '>' + e(timeLabel(item.captured) + ' · QĐ ' + item.quy_dao) + '</option>').join('');
+    host.dataset.latestPass = latest?.quy_dao ?? '';
+    host.innerHTML = '<div class="kpi-grid four">' +
+      kpi('Lượt bay gần nhất', latest ? timeLabel(latest.captured) : '—', latest ? 'Giờ chụp · quỹ đạo ' + latest.quy_dao : 'Chưa có dữ liệu thật', 'orbit') +
+      kpi('Cảnh báo lượt này', number(latest?.alerts), latest ? number(latest.pixels) + ' điểm ảnh · ô đất liền VN' : 'Chờ dữ liệu', 'stream') +
+      kpi('Trễ NASA', number(latest?.nasa_minutes, 0), latest ? 'phút · chụp → có trên NASA' : 'Chờ dữ liệu', 'calendar') +
+      (live ? kpi('Trễ hệ thống', duration(live.system_seconds), 'có trên NASA → cảnh báo · lượt ' + clock(live.captured), 'trend')
+        : kpi('Trễ xử lý', duration(latest?.processing_seconds), latest ? 'thấy file → cảnh báo · lượt nạp bù' : 'Chờ dữ liệu', 'trend')) +
+      '</div><div class="nrt-strip"><span id="stream-status" class="badge ' + status[0] + '">' + status[1] + '</span>' +
+      '<span class="badge live-source">Dữ liệu thật · Sentinel-5P NRTI</span>' +
+      (state.hoi_luc ? '<span class="small muted">Hỏi NASA lúc ' + e(clock(state.hoi_luc)) +
+        (data.running && state.hoi_ke_tiep ? ' · lần kế ' + e(clock(state.hoi_ke_tiep)) : '') + '</span>' : '') +
+      (nextText ? '<span id="nrt-next" class="small"><b>Lượt kế tiếp (ước tính):</b> ' + e(nextText) + '</span>' : '') +
+      '<button type="button" class="button" id="refresh-stream">' + icon('reset', 15) + ' Làm mới</button></div>' +
+      '<div class="layout"><section class="card flush">' +
+      cardHead('Cột CO lượt bay', selected ? 'Chụp ' + timeLabel(selected.captured) + ' · lưới 0,1°' : 'Chưa có lượt bay',
+        options ? '<label class="field"><span>Lượt bay</span><select id="nrt-pass">' + options + '</select></label>' : '') +
+      '<div class="period-controls"><label class="toggle"><input id="nrt-fires" type="checkbox"' + (fires ? ' checked' : '') +
+      (data.fires ? '' : ' disabled') + '> Điểm cháy FIRMS 24 giờ qua</label></div>' +
+      '<div id="nrt-map">' + (selected ? mapMarkup('compact') : empty('Chưa có dữ liệu thật', 'Bật: bash pipeline/infra/demo_stream.sh bat_that')) + '</div>' +
+      '<div class="map-footer">' + legend() + '<span class="small muted"><span class="mark-key"></span> Ô đất liền vượt P95 ô–tháng</span>' +
+      '<span id="nrt-fire-key" class="map-fire-key"></span></div></section>' +
+      '<div class="stack"><section class="card">' + cardHead('Cảnh báo lượt bay', number(selected?.alerts ?? 0) + ' ô đất liền Việt Nam vượt P95 · xếp theo mức vượt') +
+      (alertRows.length ? '<div id="nrt-alerts" class="stream-alert-table">' + table(alertHeaders, alertRows.slice(0, 8)) + '</div>' +
+        (alertRows.length > 8 ? '<details class="disclosure"><summary>Xem thêm ' + number(alertRows.length - 8) +
+          ' ô vượt cao nhất</summary><div class="stream-alert-table">' + table(alertHeaders, alertRows.slice(8)) + '</div></details>' : '')
+        : empty(selected ? 'Lượt bay này không có ô vượt ngưỡng' : 'Chưa có cảnh báo thật')) +
+      '<p class="card-foot">Giờ Việt Nam. Ngưỡng P95 ô–tháng tính từ batch 2024–2025.</p></section></div></div>' +
+      '<section class="card spacer">' + cardHead('Các lượt bay đã nhận', 'Trễ NASA: chụp → có trên NASA. Trễ hệ thống: có trên NASA → cảnh báo.') +
+      (passRows.length ? '<div id="nrt-passes">' + table(['Giờ chụp', 'Quỹ đạo', 'Điểm ảnh', 'Cảnh báo', 'Trễ NASA', 'Trễ xử lý', 'Trễ hệ thống', 'Cách nhận'], passRows) + '</div>'
+        : empty('Chưa nhận lượt bay nào')) +
+      '<p class="card-foot">Nạp bù: file đã có trên NASA trước khi bật producer, nên chỉ đo được trễ NASA và trễ xử lý.' +
+      (data.fires ? ' FIRMS: ' + number(data.fires.so_diem) + ' điểm cháy trong khung, tải lúc ' + e(timeLabel(data.fires.tai_luc)) + '.' : '') + '</p></section>';
+    host.querySelector('#refresh-stream').addEventListener('click', () => update(true));
+    host.querySelector('#nrt-pass')?.addEventListener('change', event => { orbit = Number(event.target.value); paint(); });
+    host.querySelector('#nrt-fires').addEventListener('change', event => { fires = event.target.checked; loadMap(); });
+    map = selected ? connectMap(host.querySelector('#nrt-map'), boundary, signal) : null;
+    loadMap();
+  }
+
+  async function loadMap() {
+    if (!map || orbit == null) return;
+    mapRequest?.abort();
+    mapRequest = new AbortController();
+    const request = mapRequest.signal;
+    const key = host.querySelector('#nrt-fire-key');
+    try {
+      const slice = await get('stream/nrt/map?orbit=' + orbit + '&fires=' + fires, request);
+      if (request.aborted || signal.aborted) return;
+      map.set(slice);
+      key.textContent = fires ? '● ' + number(slice.fire_count) + ' điểm cháy 24 giờ' : '';
+    } catch (error) {
+      if (!request.aborted && !signal.aborted) key.textContent = error.message;
+    }
+  }
+
+  async function update(force = false) {
+    clearTimeout(timer);
+    try {
+      if (force || signature) data = await get('stream/nrt', signal);
+      if (signal.aborted) return;
+      const next = JSON.stringify([data.passes.map(item => [item.quy_dao, item.cells, item.alerts]), data.state?.hoi_luc, data.running]);
+      if (force || next !== signature) { signature = next; paint(); }
+    } catch (error) {
+      if (!signal.aborted) host.querySelector('#stream-status')?.replaceChildren('Không đọc được trạng thái');
+    }
+    if (!signal.aborted) timer = setTimeout(update, 30000);
+  }
+  await update();
+}
+
+async function replayStream(host, signal) {
   let timer;
   let pending = false;
   let minimumOnly = true;
@@ -551,7 +712,7 @@ export async function stream(main, query, signal) {
         : latency == null ? 'Chờ số đo' : 'giây', 'calendar') +
       kpi('Thông lượng xử lý lô', number(throughput, 0), 'bản ghi/giây xử lý', 'trend') +
       kpi('Cảnh báo của lô gần nhất', number(state.batch_alerts), state.batch != null ? 'Lô ' + state.batch : 'Chờ số đo', 'stream') +
-      '</div><p class="stream-config muted small">Cấu hình demo · trigger 10 s · producer gửi 1.000 bản ghi/s</p><section class="card">' +
+      '</div><p class="stream-config muted small"><span class="badge">Phát lại file OFFL 03/2025</span> Trigger 10 s · producer gửi 1.000 bản ghi/s</p><section class="card">' +
       cardHead('Cảnh báo gần nhất', now ? 'Lô cập nhật ' + timeLabel(now, true) : '',
         liveStatus + '<button type="button" class="button" id="refresh-stream">' + icon('reset', 15) + ' Làm mới</button>') +
       '<label class="toggle"><input type="checkbox" id="min-stream-excess"' + (minimumOnly ? ' checked' : '') +

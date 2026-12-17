@@ -163,6 +163,39 @@ class ExportApi(unittest.TestCase):
         self.assertEqual(data["count"], 1)
         self.assertEqual(data["rows"][0]["o_lat"], 1)
 
+    def test_real_pass_merges_split_batches_and_keeps_replay_apart(self):
+        nrt = self.data / "stream" / "nrt"
+        nrt.mkdir(parents=True)
+        (self.data / "stream" / "che_do.json").write_text('{"che_do": "nrt"}', encoding="utf-8")
+        granule = {"ten": "g1", "quy_dao": 47554, "so_diem": 30, "so_diem_qa": 20, "nap_bu": False,
+                   "chup_vn_tu": "2026-12-17T06:08:48Z", "chup_vn_den": "2026-12-17T06:13:16Z",
+                   "cmr": "2026-12-17T06:56:43Z", "tre_nasa_phut": 43.4}
+        (nrt / "granule.jsonl").write_text(json.dumps(granule) + "\n", encoding="utf-8")
+        # cùng một ô rơi vào hai lô: bản đồ cộng tổng CO và số điểm, cảnh báo giữ bản ghi nhiều điểm hơn
+        cell = {"qd": 47554, "ngay_vn": "2026-12-17", "o_lat": 5, "o_lon": 6, "chup_utc": "2026-12-17T06:10:00Z",
+                "nguong": 0.04, "trong_vn": True}
+        (nrt / "o_luot.jsonl").write_text(json.dumps({**cell, "tong_co": 0.09, "so_diem": 2}) + "\n" +
+                                          json.dumps({**cell, "tong_co": 0.03, "so_diem": 1}) + "\n", encoding="utf-8")
+        alert = {"nguon": "nrt", "trong_vn": True, "quy_dao": 47554, "o_lat": 5, "o_lon": 6, "co_tb": 0.045,
+                 "nguong": 0.04, "vuot_pct": 12.5, "gio_quet_utc": "2026-12-17T06:10:00", "tre_nasa_s": 2600,
+                 "tre_xu_ly_s": 40, "tre_he_thong_s": 400, "tre_tong_s": 3000}
+        (nrt / "canh_bao.jsonl").write_text(json.dumps({**alert, "so_diem": 2}) + "\n" +
+                                            json.dumps({**alert, "so_diem": 1, "vuot_pct": 50}) + "\n" +
+                                            json.dumps({**alert, "trong_vn": False, "o_lat": 9, "so_diem": 3}) + "\n",
+                                            encoding="utf-8")
+        data = self.client.get("/api/stream/nrt").json()
+        self.assertEqual(data["mode"], "nrt")
+        self.assertEqual(data["latest"]["alerts"], 1)
+        self.assertEqual(data["alerts"][0]["vuot_pct"], 12.5)
+        self.assertEqual(data["latest_live"]["system_seconds"], 400)
+        self.assertEqual(data["days"], ["2026-12-17"])
+        self.assertEqual(self.client.get("/api/analysis/stream").json()["alerts"], [])
+        slice_ = self.client.get("/api/stream/nrt/map?orbit=47554").json()
+        self.assertEqual(slice_["cells"], [[5, 6, 0.04, 3, 0.04]])
+        self.assertEqual(slice_["marks"], [])
+        self.assertEqual(self.client.get("/api/stream/nrt/map?day=2026-12-17").json()["cells"], slice_["cells"])
+        self.assertEqual(self.client.get("/api/stream/nrt/map?orbit=1&day=2026-12-17").status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()

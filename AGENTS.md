@@ -24,6 +24,8 @@ Viết tài liệu, ghi chú, thông báo bằng tiếng Việt tự nhiên.
 python pipeline/tools/ghi_so_do.py xem --giai-doan 00          # xem số đo
 python pipeline/tools/ghi_so_do.py ve --chi-so ... --ra docs/hinh/NN-ten.png
 python pipeline/tools/kiem_ke_du_lieu.py --soi-diem-anh         # kiểm kê dữ liệu thô
+bash pipeline/infra/demo_stream.sh bat_that|bat|trang_thai|tat   # (WSL) streaming: dữ liệu thật NASA / phát lại 03/2025
+python pipeline/tools/tong_ket_nrt.py --ghi-so-do               # tổng kết, ghi số đo các lượt bay thật
 ```
 
 Python trên Windows (3.14) có h5py, pyarrow, pandas, matplotlib, cartopy. Hadoop 3.3.6, PySpark 3.5.1, Kafka 4.1.2 chạy trong WSL `Ubuntu-22.04`

@@ -31,7 +31,7 @@ Giả định thời lượng: khoảng 20 phút nói + 6 phút demo (QD môn kh
 | 20 | Hồi quy GBT và ngưỡng P95: phát hiện trung thực | Tống Văn Trọng | 50 |
 | 21 | Kết quả chính: trả lời ba câu hỏi | Tống Văn Trọng | 50 |
 | 22 | Streaming gần thực: Kafka + Structured Streaming | Huỳnh Quang Sang | 50 |
-| 23 | Streaming: độ trễ, thông lượng, kiểm chéo với batch | Huỳnh Quang Sang | 50 |
+| 23 | Streaming khi phát lại: độ trễ, thông lượng, kiểm chéo | Huỳnh Quang Sang | 50 |
 | 24 | Dashboard: 8 màn, đọc thẳng kết quả Spark | Huỳnh Quang Sang | 40 |
 | 25 | Hạn chế và hướng phát triển | Huỳnh Quang Sang | 45 |
 | 26 | Đối chiếu tiêu chí môn và kết luận | Huỳnh Quang Sang | 40 |
@@ -43,7 +43,7 @@ Giả định thời lượng: khoảng 20 phút nói + 6 phút demo (QD môn kh
 | Tống Văn Trọng | 5 phút 30 giây |  |
 | Hồ Sĩ Khải | 5 phút 35 giây |  |
 | Cao Hải Đăng | 4 phút 30 giây |  |
-| Huỳnh Quang Sang | 4 phút 20 giây | + demo ~6 phút 0 giây |
+| Huỳnh Quang Sang | 4 phút 20 giây | + demo ~6 phút 15 giây |
 | **Tổng** | **19 phút 55 giây** | + demo |
 
 ## 2. Lời nói từng slide
@@ -78,11 +78,11 @@ Dữ liệu là mức L2: giá trị CO của từng điểm ảnh, từng lần
 
 **Slide 8 · Vì sao đây là bài toán Big Data: 5V đo được** · Hồ Sĩ Khải · ~50 s
 
-Năm chữ V với số đo thật. Volume: nếu tải nguyên file thì khoảng 115 GB mỗi năm; cắt tại nguồn còn 488 MB cho hai năm, chính việc cắt này là một bước xử lý dữ liệu lớn. Velocity: NASA phát file gần thực sau khoảng 0,9 giờ, hệ thống xử lý tới 14.941 bản ghi mỗi giây. Variety: ba định dạng NetCDF, CSV, JSON, khác độ phân giải. Veracity: chỉ 46,1 phần trăm điểm ảnh dùng được. Value: cảnh báo từng ô CO cao, bản đồ theo mùa, so sánh vùng. Tiếp theo, bạn Đăng trình bày kiến trúc và phần lưu trữ phân tán.
+Năm chữ V với số đo thật. Volume: nếu tải nguyên file thì khoảng 115 GB mỗi năm; cắt tại nguồn còn 488 MB cho hai năm, chính việc cắt này là một bước xử lý dữ liệu lớn. Velocity: NASA phát file gần thực sau 43 đến 51 phút, hệ thống xử lý tới 14.941 bản ghi mỗi giây. Variety: ba định dạng NetCDF, CSV, JSON, khác độ phân giải. Veracity: chỉ 46,1 phần trăm điểm ảnh dùng được. Value: cảnh báo từng ô CO cao, bản đồ theo mùa, so sánh vùng. Tiếp theo, bạn Đăng trình bày kiến trúc và phần lưu trữ phân tán.
 
 **Slide 9 · Kiến trúc hệ thống đã triển khai** · Cao Hải Đăng · ~50 s
 
-Em là Đăng. Đây là kiến trúc đã chạy thật, hai nhánh như đề xuất. Nhánh batch: Harmony cắt khung Việt Nam và 11 biến, Spark chuyển NetCDF sang Parquet nén zstd trên HDFS, rồi Spark trên YARN chạy SQL, K-Means, GBT và tính ngưỡng P95. Thay cho Airflow, nhóm viết một script chạy cả pipeline bằng một lệnh và tự đếm lại số dòng. Nhánh streaming: producer phát lại file Sentinel-5P đã tải vào Kafka, Spark Structured Streaming lọc, gán ô, so ngưỡng và ghi cảnh báo. Kết quả hai nhánh đều lên dashboard.
+Em là Đăng. Đây là kiến trúc đã chạy thật, hai nhánh như đề xuất. Nhánh batch: Harmony cắt khung Việt Nam và 11 biến, Spark chuyển NetCDF sang Parquet nén zstd trên HDFS, rồi Spark trên YARN chạy SQL, K-Means, GBT và tính ngưỡng P95. Thay cho Airflow, nhóm viết một script chạy cả pipeline bằng một lệnh và tự đếm lại số dòng. Nhánh streaming: producer hỏi NASA mỗi 10 phút, tải file Sentinel-5P gần thực mới và gửi vào Kafka, Spark Structured Streaming lọc, gán ô, so ngưỡng và ghi cảnh báo; chế độ phát lại tháng 3/2025 giữ làm dự phòng. Kết quả hai nhánh đều lên dashboard.
 
 **Slide 10 · Hạ tầng cụm: HDFS 4 DataNode + YARN + Spark** · Cao Hải Đăng · ~45 s
 
@@ -102,7 +102,7 @@ Thay cho Airflow, nhóm viết chay_tat_ca.sh chạy từ dữ liệu thô tới
 
 **Slide 14 · Thay đổi so với đề xuất** · Cao Hải Đăng · ~45 s
 
-Có sáu chỗ làm khác slide đề xuất, chỗ nào cũng có file quyết định ghi lý do và số đo. Giữ cột qa và lọc trong Spark để đổi ngưỡng không phải tải lại. Cắt thêm biến ở nguồn nên giữ được cả 24 tháng file gốc ở vùng raw. Nén zstd thay snappy. Hai chỗ đề xuất ghi là dự kiến: streaming chạy phát lại thay vì file NRT thật, và điều phối bằng script thay Airflow để tiết kiệm RAM. Tiếp theo, bạn Trọng trình bày phần xử lý và kết quả phân tích.
+Có sáu chỗ làm khác slide đề xuất, chỗ nào cũng có file quyết định ghi lý do và số đo. Giữ cột qa và lọc trong Spark để đổi ngưỡng không phải tải lại. Cắt thêm biến ở nguồn nên giữ được cả 24 tháng file gốc ở vùng raw. Nén zstd thay snappy. Hai chỗ đề xuất ghi là dự kiến: streaming có thêm chế độ phát lại bên cạnh dữ liệu gần thực thật, và điều phối bằng script thay Airflow để tiết kiệm RAM. Tiếp theo, bạn Trọng trình bày phần xử lý và kết quả phân tích.
 
 **Slide 15 · Xử lý batch: từ điểm ảnh tới bảng ô–ngày** · Tống Văn Trọng · ~50 s
 
@@ -130,23 +130,23 @@ Mô hình GBT ước lượng CO ô–ngày, huấn luyện năm 2024, kiểm tr
 
 **Slide 21 · Kết quả chính: trả lời ba câu hỏi** · Tống Văn Trọng · ~50 s
 
-Tóm lại phần phân tích, đây là câu trả lời ngắn cho ba câu hỏi ban đầu. Một: cột CO mùa khô cao hơn mùa mưa 1,49 lần trên cả nước, Hà Nội cao nhất với 0,058 mol trên mét vuông. Hai: điểm cháy có liên hệ dương nhưng yếu; mạnh nhất ở Tây Bắc mùa khô với độ trễ hai ngày, hệ số 0,219. Ba: cảnh báo gần thực làm được; trong hệ thống chỉ trễ khoảng 5 giây, và khi tính lại bằng batch thì khớp 100 phần trăm, luồng đang chạy chế độ phát lại dữ liệu tháng 3 năm 2025. Phần luồng gần thực này bạn Sang trình bày ngay sau đây.
+Tóm lại phần phân tích, đây là câu trả lời ngắn cho ba câu hỏi ban đầu. Một: cột CO mùa khô cao hơn mùa mưa 1,49 lần trên cả nước, Hà Nội cao nhất với 0,058 mol trên mét vuông. Hai: điểm cháy có liên hệ dương nhưng yếu; mạnh nhất ở Tây Bắc mùa khô với độ trễ hai ngày, hệ số 0,219. Ba: cảnh báo gần thực làm được trên dữ liệu thật của NASA; NASA mất khoảng 45 phút để phát file, hệ thống chỉ thêm khoảng 40 giây, và khi phát lại tháng 3 năm 2025 rồi tính lại bằng batch thì khớp 100 phần trăm. Phần luồng gần thực này bạn Sang trình bày ngay sau đây.
 
 **Slide 22 · Streaming gần thực: Kafka + Structured Streaming** · Huỳnh Quang Sang · ~50 s
 
-Em là Sang, em trình bày nhánh streaming. Producer đọc file Sentinel-5P đã tải của tháng 3 năm 2025, tách từng điểm ảnh trong khung Việt Nam thành một bản ghi JSON và gửi vào Kafka như thể file vừa về. Spark Structured Streaming chạy trên YARN đọc topic, mỗi micro-batch lọc qa, gán ô 0,1 độ, gộp theo quỹ đạo và ô, so với ngưỡng P95 cùng ô cùng tháng từ batch, chỉ cảnh báo ô có ít nhất một nửa là đất liền Việt Nam. Cảnh báo ghi ra HDFS, một topic Kafka và file cho dashboard. Đây là chế độ phát lại; muốn dùng file gần thực thật của NASA chỉ cần đổi chỗ producer lấy file.
+Em là Sang, em trình bày nhánh streaming. Producer cứ 10 phút hỏi NASA, thấy file Sentinel-5P gần thực mới thì tải về, tách từng điểm ảnh trong khung Việt Nam thành một bản ghi JSON và gửi vào Kafka; lúc bật thì nạp bù ba ngày gần nhất. Spark Structured Streaming chạy trên YARN đọc topic, mỗi micro-batch lọc qa, gán ô 0,1 độ, gộp theo quỹ đạo và ô, so với ngưỡng P95 cùng ô cùng tháng từ batch, chỉ cảnh báo ô có ít nhất một nửa là đất liền Việt Nam. Lượt bay ngày 16 và 17/12, NASA mất 43 đến 51 phút để phát file, hệ thống chỉ thêm khoảng 40 giây. Tháng 12 năm nay khoảng 30 phần trăm ô vượt ngưỡng; nhóm đã so bản gần thực với bản OFFL cùng quỹ đạo, khớp 0,999, nên đây là CO năm nay cao hơn chứ không phải lỗi nguồn.
 
-**Slide 23 · Streaming: độ trễ, thông lượng, kiểm chéo với batch** · Huỳnh Quang Sang · ~50 s
+**Slide 23 · Streaming khi phát lại: độ trễ, thông lượng, kiểm chéo** · Huỳnh Quang Sang · ~50 s
 
-Ba cấu hình cùng phát lại 389.396 bản ghi, cả ba lần consumer nhận đủ, không mất bản ghi nào. Trigger 5 giây cho độ trễ trung bình 5,3 giây; trigger 30 giây thì 21 giây vì dữ liệu phải chờ cả chu kỳ. Đẩy producer lên tối đa được 14.941 bản ghi mỗi giây, Spark vẫn theo kịp với độ trễ 7 giây. Để chắc kết quả đúng, nhóm tính lại cảnh báo bằng batch trên cùng dữ liệu: 100 phần trăm cảnh báo batch có trong stream, 99,65 phần trăm cảnh báo stream được batch xác nhận; 6 cảnh báo thừa do một quỹ đạo bị chia sang hai micro-batch.
+Để đo thông lượng và kiểm độ đúng, nhóm dùng chế độ phát lại. Ba cấu hình cùng phát lại 389.396 bản ghi, cả ba lần consumer nhận đủ, không mất bản ghi nào. Trigger 5 giây cho độ trễ trung bình 5,3 giây; trigger 30 giây thì 21 giây vì dữ liệu phải chờ cả chu kỳ. Đẩy producer lên tối đa được 14.941 bản ghi mỗi giây, Spark vẫn theo kịp với độ trễ 7 giây. Để chắc kết quả đúng, nhóm tính lại cảnh báo bằng batch trên cùng dữ liệu: 100 phần trăm cảnh báo batch có trong stream, 99,65 phần trăm cảnh báo stream được batch xác nhận; 6 cảnh báo thừa do một quỹ đạo bị chia sang hai micro-batch.
 
 **Slide 24 · Dashboard: 8 màn, đọc thẳng kết quả Spark** · Huỳnh Quang Sang · ~40 s
 
-Dashboard viết bằng Starlette và JavaScript thuần, đọc thẳng các bảng Parquet mà Spark xuất ra và file số đo. Có tám màn: tổng quan, bản đồ CO, xu hướng, CO và điểm cháy, phân tích và học máy, gần thời gian thực, hệ thống Big Data và nhật ký. Bên trái là bản đồ lưới 0,1 độ, có Hoàng Sa và Trường Sa. Bên phải là màn gần thời gian thực chụp hôm 17/12 khi luồng đang phát lại: độ trễ, thông lượng, cảnh báo mới nhất và kết quả kiểm chéo. Màn này tự làm mới mỗi 10 giây.
+Dashboard viết bằng Starlette và JavaScript thuần, đọc thẳng các bảng Parquet mà Spark xuất ra và file số đo. Có tám màn: tổng quan, bản đồ CO, xu hướng, CO và điểm cháy, phân tích và học máy, gần thời gian thực, hệ thống Big Data và nhật ký. Bên trái là bản đồ lưới 0,1 độ, có Hoàng Sa và Trường Sa. Bên phải là màn gần thời gian thực ở chế độ dữ liệu thật: giờ chụp của lượt bay gần nhất, bản đồ cột CO lượt bay đó, ô vượt ngưỡng viền đỏ, điểm cháy 24 giờ, độ trễ và giờ dự kiến của lượt kế tiếp. Nút ở góc chuyển sang chế độ phát lại.
 
 **Slide 25 · Hạn chế và hướng phát triển** · Huỳnh Quang Sang · ~45 s
 
-Về hạn chế: luồng mới chạy phát lại; cụm chạy trên một máy nên bốn DataNode chủ yếu minh hoạ cơ chế; thí nghiệm hiệu năng mới đo một lần mỗi cấu hình; học máy khiêm tốn; và mây che làm trung bình chỉ 44 phần trăm ô đất liền có dữ liệu mỗi ngày. Hướng phát triển gần nhất là nối file gần thực thật: nhóm đã kiểm hôm 16/12, vệ tinh chụp Việt Nam lúc 13 giờ 23 đến 13 giờ 28, file có trên máy chủ NASA sau 45 đến 65 phút. Tiếp theo là điểm cháy gần thực, điểm cháy vùng rộng hơn, cửa sổ theo thời gian quét và cụm nhiều máy thật.
+Về hạn chế: ngưỡng P95 tính từ 2024–2025 nên tháng 12/2026 có khoảng 30 phần trăm ô vượt; cụm chạy trên một máy nên bốn DataNode chủ yếu minh hoạ cơ chế; thí nghiệm hiệu năng mới đo một lần mỗi cấu hình; học máy khiêm tốn; và mây che làm trung bình chỉ 44 phần trăm ô đất liền có dữ liệu mỗi ngày. Hướng phát triển gần nhất là ngưỡng cập nhật theo năm và đưa dữ liệu thật vào batch hằng ngày; tiếp theo là điểm cháy qua API, điểm cháy vùng rộng hơn, cửa sổ theo thời gian quét và cụm nhiều máy thật.
 
 **Slide 26 · Đối chiếu tiêu chí môn và kết luận** · Huỳnh Quang Sang · ~40 s
 
@@ -166,21 +166,23 @@ Lệnh lấy từ `docs/HUONG_DAN_DEMO.md`. Lệnh `bash` gõ trong cửa sổ U
 
 | Bước | Thời lượng | Làm gì, nói gì |
 |---|---|---|
-| Trước buổi (Đăng, 10 phút trước giờ) | — | Đóng ứng dụng nặng. PowerShell: `wsl -d Ubuntu-22.04`, rồi `cd /mnt/f/HK1_Nam04/TH_BigData` và `bash pipeline/infra/bat.sh` (~1 phút, thấy `DataNode sống: 4`, `NodeManager RUNNING`). Mở sẵn http://localhost:9870 và http://localhost:8088. Cửa sổ PowerShell khác: `powershell -ExecutionPolicy Bypass -File .\app\chay.ps1` (mở http://127.0.0.1:8765). |
+| Trước buổi (Đăng, 15 phút trước giờ) | — | Đóng ứng dụng nặng. PowerShell: `wsl -d Ubuntu-22.04`, rồi `cd /mnt/f/HK1_Nam04/TH_BigData` và `bash pipeline/infra/demo_stream.sh bat_that` (~2,5 phút: bật HDFS, YARN, Kafka, consumer, producer dữ liệu thật; nạp bù 3 ngày chạy nền thêm 3–4 phút). Mở sẵn http://localhost:9870 và http://localhost:8088. Cửa sổ PowerShell khác: `powershell -ExecutionPolicy Bypass -File .\app\chay.ps1` (mở http://127.0.0.1:8765). |
 | 1. HDFS | 45 s | Mở http://localhost:9870 → tab Datanodes: 4 nút In service. Utilities → Browse the file system → `/co_vetinh/s5p_co`: 729 thư mục `date=…`. Nói: dữ liệu lưu phân tán, bảng sạch nhân bản 2. |
-| 2. Bật luồng | 40 s | Trong cửa sổ Ubuntu: `bash pipeline/infra/demo_stream.sh bat` (~35 s). Dòng cuối in link Spark UI dạng `http://localhost:8088/proxy/application_…/`. Nói: Kafka, consumer Spark trên YARN, producer phát lại 03/2025 với 1.000 bản ghi/s. |
+| 2. Luồng dữ liệu thật | 30 s | Ubuntu: `bash pipeline/infra/demo_stream.sh trang_thai`: chế độ `nrt`, lần hỏi NASA gần nhất, lượt bay thật gần nhất (giờ chụp, số điểm ảnh, cảnh báo), lượt kế tiếp dự kiến. Nói: producer cứ 10 phút hỏi NASA, file mới thì tải và gửi Kafka. |
 | 3. YARN | 20 s | Mở http://localhost:8088: ứng dụng `co_vetinh_stream_canh_bao` RUNNING. |
-| 4. Dashboard, màn Gần thời gian thực | 90 s | http://127.0.0.1:8765 → Gần thời gian thực. Chờ 1 phút cho cảnh báo đầu tiên; bảng tự làm mới mỗi 10 s. Chỉ: độ trễ TB, thông lượng, cảnh báo (tỉnh, giờ quét vệ tinh, cột CO / P95, mức vượt), khối kiểm chéo 100% / 99,65%. Nói rõ: giờ quét là của tháng 03/2025 vì đang phát lại. |
-| 5. Spark UI | 60 s | Mở link in ở bước 2 (không dùng localhost:4040) → tab Structured Streaming → truy vấn đang chạy: Input Rate ~1.000 bản ghi/s, Process Rate, Batch Duration. |
-| 6. Kết quả batch trên dashboard | 60 s | Màn Bản đồ CO (kéo thanh thời gian, bật Điểm cháy FIRMS; chỉ Hoàng Sa, Trường Sa), màn Phân tích & ML (cụm, hồi quy, P95). |
-| 7. Trạng thái bằng lệnh | 20 s | Ubuntu: `bash pipeline/infra/demo_stream.sh trang_thai`: producer chạy, consumer chạy, số cảnh báo tăng. |
+| 4. Dashboard, Gần thời gian thực → Dữ liệu thật | 90 s | http://127.0.0.1:8765 → Gần thời gian thực, nút **Dữ liệu thật** ở góc phải. Chỉ: giờ chụp của lượt bay gần nhất (giờ VN), bản đồ cột CO lượt bay đó, viền đỏ là ô đất liền vượt P95, chấm vàng là điểm cháy FIRMS 24 giờ; bảng cảnh báo; trễ NASA ~45 phút và trễ xử lý ~40 giây; dòng "Lượt kế tiếp (ước tính)". Đổi ô "Lượt bay" sang ngày trước. Nói rõ: tháng 12 năm nay ~30% ô vượt ngưỡng 2024–2025, bản gần thực khớp bản OFFL nên không phải lỗi nguồn. |
+| 5. Spark UI | 45 s | Link in ở dòng cuối `bat_that` (không dùng localhost:4040) → tab Structured Streaming: các micro-batch khi lượt bay vào (vài chục nghìn bản ghi một lúc), thời gian mỗi batch. |
+| 6. Kết quả batch trên dashboard | 60 s | Màn Bản đồ CO (kéo thanh thời gian, bật Điểm cháy FIRMS; chỉ Hoàng Sa, Trường Sa; nút "Dữ liệu thật" xem các ngày gần thực), màn Phân tích & ML (cụm, hồi quy, P95). |
+| 7. Phát lại (nếu còn thời gian) | 60 s | Ubuntu: `bash pipeline/infra/demo_stream.sh bat` (~35 s, tự dừng chế độ thật). Dashboard chọn **Phát lại**: độ trễ ~10 s, thông lượng, kiểm chéo 100% / 99,65%. Nói: giờ quét là của tháng 03/2025. |
 | Sau buổi | 25 s | `bash pipeline/infra/demo_stream.sh tat` rồi `bash pipeline/infra/tat.sh`; Ctrl+C cửa sổ app. |
 
-Tổng các bước trình diễn: khoảng 6 phút 0 giây.
+Tổng các bước trình diễn: khoảng 6 phút 15 giây.
 
 ### Phương án dự phòng
 
-- Producer hoặc consumer chết (`trang_thai` báo `tắt`): `demo_stream.sh tat` rồi `bat` lại; xem `/tmp/co_vetinh_demo_*.log`.
+- Producer hoặc consumer chết (`trang_thai` báo `tắt`): `demo_stream.sh tat` rồi `bat_that` lại; xem `/tmp/co_vetinh_nrt_producer.log`, `/tmp/co_vetinh_demo_consumer.log`.
+- Mất mạng hoặc NASA lỗi: dữ liệu thật đã nạp vẫn xem được trên dashboard; cần luồng chạy thì chuyển `bash pipeline/infra/demo_stream.sh bat` (phát lại, không cần mạng).
+- Lượt bay của chính ngày demo có trên NASA khoảng 13:35–14:30; demo buổi sáng thì lượt mới nhất là của hôm trước, vẫn là dữ liệu thật.
 - Dashboard báo "Demo streaming đang tắt" dù luồng chạy: đồng hồ WSL chạy nhanh hơn Windows vài chục giây; app đã cho phép lệch tới 120 s (sửa 17/12). Nếu vẫn báo tắt, bấm Làm mới; cảnh báo vẫn hiện trong bảng.
 - Máy chậm, thiếu RAM: đóng trình duyệt nhiều tab; khi luồng chạy WSL chỉ còn ~0,4 GB trống (đo 17/12).
 - Máy hỏng hẳn: mở ảnh chạy thật 17/12 trong `docs/hinh/minh-chung/`: `hdfs-datanode.png`, `hdfs-co-vetinh.png`, `yarn-ung-dung.png`, `spark-streaming-chi-tiet.png`, `app-streaming.png`, `cmd-01…04*.png`. App vẫn chạy không cần cụm (đọc `data/app/`), chỉ màn Gần thời gian thực không có lô mới.
@@ -195,56 +197,60 @@ Là mức L2 của ESA/Copernicus: giá trị cột CO cho từng điểm ảnh,
 
 **2. Sao gọi là gần thực mà không phải thời gian thực?**
 
-Vệ tinh bay qua Việt Nam mỗi ngày một lần, quanh 13:30. NASA phát file gần thực sau ~0,9 giờ (đo 16/12: chụp 13:23–13:28, có trên máy chủ 14:10–14:30). Hệ thống chỉ thêm ~5 s (trigger 5 s).
+Vệ tinh bay qua Việt Nam mỗi ngày một lần, quanh 13:30. NASA phát file gần thực sau 43–51 phút (đo lượt 16/12 và 17/12). Hệ thống chỉ thêm ~40 s từ lúc thấy file (tải ~30 s, Kafka, Spark), cộng tối đa 10 phút chờ lần hỏi kế tiếp.
 
 **3. Streaming đang chạy dữ liệu cũ à?**
 
-Đúng, phát lại tháng 03/2025 (QD-009): file gần thực thật chỉ 2–3 file/ngày, không đủ để đo thông lượng hay demo đúng giờ; phát lại có đáp án batch để kiểm chéo (100% / 99,65%). Nối file thật chỉ đổi chỗ producer lấy file.
+Không, chế độ chính là dữ liệu thật (QD-011): producer hỏi NASA CMR mỗi 10 phút, tải file Sentinel-5P NRTI mới, lúc bật nạp bù 3 ngày. Chế độ phát lại 03/2025 (QD-009) giữ làm dự phòng và để đo thông lượng, kiểm chéo với batch (100% / 99,65%).
 
-**4. qa_value là gì, sao chọn 0,5?**
+**4. Sao tháng 12 nhiều ô vượt ngưỡng vậy (~30%)?**
+
+Ngưỡng P95 tính từ 2024–2025. Nhóm so cùng một quỹ đạo ngày 12/12 giữa bản gần thực và bản OFFL: khớp r = 0,999, lệch −0,09%, số ô vượt 277 so với 265. Vậy cột CO tháng 12/2026 cao hơn hai năm trước, không phải lỗi nguồn. Hướng sửa: ngưỡng cập nhật theo năm.
+
+**5. qa_value là gì, sao chọn 0,5?**
 
 Cờ chất lượng 0–1 của từng điểm ảnh (mây, điều kiện đo). Thực tế chỉ có 4 mức 0; 0,4; 0,7; 1,0. ESA khuyên dùng > 0,5; nâng lên 0,7 chỉ còn 7,9% dữ liệu (chỉ giữ mức 1,0), không đủ phủ.
 
-**5. Sao GBT chỉ hơn mốc 1,3%?**
+**6. Sao GBT chỉ hơn mốc 1,3%?**
 
 Khí hậu ô–tháng đã giải thích 50% (R² 0,500); đặc trưng tại chỗ (cháy, thời tiết) thêm rất ít. Giả thuyết: khói vận chuyển xa từ ngoài khung (Lào, Myanmar) chưa có trong đặc trưng. Nhóm báo đúng số, không chỉnh.
 
-**6. Sao K-Means chỉ 2 cụm?**
+**7. Sao K-Means chỉ 2 cụm?**
 
 Chọn theo silhouette trên k = 2…8: k = 2 cao nhất 0,717 (k = 3: 0,594; k = 4: 0,452). Dữ liệu chia Bắc–Nam rất rõ; tách nhỏ hơn thì cụm kém tách.
 
-**7. Tương quan 0,2 có ý nghĩa không?**
+**8. Tương quan 0,2 có ý nghĩa không?**
 
 Yếu nhưng dương và ổn định: Tây Bắc mùa khô n = 48.076 ô–ngày, tăng theo trễ 1–2 ngày; mùa mưa gần 0. Khớp cơ chế đốt sinh khối mùa khô.
 
-**8. Sao không dùng MySQL hay MongoDB?**
+**9. Sao không dùng MySQL hay MongoDB?**
 
 Bài toán là quét và tổng hợp hàng triệu dòng, không cập nhật từng dòng. Parquet lưu theo cột trên HDFS: 92,1 MB so với CSV 480,1 MB, truy vấn 2 cột 0,55 s; Spark đọc trực tiếp, chia task song song.
 
-**9. Sao không dùng Airflow như đề xuất?**
+**10. Sao không dùng Airflow như đề xuất?**
 
 QD-010: dữ liệu lịch sử xử lý một lần, không có lịch chạy hằng ngày; Airflow thêm tiến trình nền khi WSL chỉ còn ~2,6 GB lúc Spark chạy. Script một lệnh 28,2 phút, tự đếm số dòng 8 bảng.
 
-**10. 4 DataNode trên một máy có ý nghĩa gì?**
+**11. 4 DataNode trên một máy có ý nghĩa gì?**
 
 Minh hoạ cơ chế của HDFS: chia block, nhân bản, chịu lỗi. Thí nghiệm: hệ số 1 tắt dn2 thì "Could not obtain block", hệ số 2 vẫn đọc được. Không tăng tốc thật vì chung ổ đĩa, đã ghi ở phần hạn chế.
 
-**11. Dữ liệu có đủ lớn để gọi là Big Data?**
+**12. Dữ liệu có đủ lớn để gọi là Big Data?**
 
 Thô nếu tải nguyên file ~115 GB/năm (226 MB/quỹ đạo); cắt ở nguồn còn 488 MB/2 năm, cắt chính là một bước xử lý dữ liệu lớn. 8 bảng trên HDFS 27,8 triệu dòng; 3 định dạng; luồng tới 14.941 bản ghi/s; chỉ 46,1% điểm ảnh dùng được.
 
-**12. Sao Spark chỉ nhanh hơn Python 1,4 lần?**
+**13. Sao Spark chỉ nhanh hơn Python 1,4 lần?**
 
 Dữ liệu cỡ vài trăm MB: Python một tiến trình xử lý chỉ 34,5 s nhưng mất 183 s đưa 729 thư mục lên HDFS. Spark ghi song song thẳng lên HDFS, lợi dần khi dữ liệu tăng (1 tháng thì Python còn nhanh hơn).
 
-**13. Kết quả stream và batch có khớp nhau không?**
+**14. Kết quả stream và batch có khớp nhau không?**
 
 Kiểm chéo 03/2025: 1.709 cảnh báo batch đều có trong stream (100%); stream có 1.715, 6 thừa do một quỹ đạo bị chia sang 2 micro-batch (99,65%). Hướng sửa: cửa sổ theo thời gian quét + watermark.
 
-**14. Sao chọn lưới 0,1°?**
+**15. Sao chọn lưới 0,1°?**
 
 Đo 3 mức trên 2 năm: 0,05° chỉ 1,01 điểm ảnh/ô, 98,7% ô chỉ 1 điểm; 0,1° có 1,98 điểm/ô, 25,9% ô 1 điểm; 0,25° chỉ 1.147 ô/ngày, quá thô (QD-005).
 
-**15. Bản đồ có Hoàng Sa, Trường Sa không?**
+**16. Bản đồ có Hoàng Sa, Trường Sa không?**
 
 Mọi bản đồ (hình báo cáo và dashboard) đều đánh dấu QĐ. Hoàng Sa, QĐ. Trường Sa (Việt Nam). Khung dữ liệu lon 102,1–109,5 chưa phủ tới hai quần đảo nên đánh dấu vị trí.

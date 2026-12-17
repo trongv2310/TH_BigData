@@ -440,6 +440,146 @@ class Sources:
         findings.sort(key=lambda row: -row["vuot_pct"])
         return {"available": True, "rows": findings[:50], "count": len(findings)}
 
+    # ---- Dữ liệu thật (NRT, GĐ09): producer_nrt.py và consumer ghi trong data/app/stream/nrt/ ----
+    def nrt_dir(self):
+        return self.data / "stream" / "nrt"
+
+    def nrt_files(self):
+        root = self.nrt_dir()
+        stamps = []
+        for name in ("granule.jsonl", "canh_bao.jsonl", "o_luot.jsonl", "so_do_stream.jsonl"):
+            path = root / name
+            stamps.append((path.stat().st_mtime_ns, path.stat().st_size) if path.is_file() else (0, 0))
+        return tuple(stamps)
+
+    @lru_cache(maxsize=2)
+    def _nrt_tables(self, stamps):
+        root = self.nrt_dir()
+        granules = read_jsonl(root / "granule.jsonl")
+        alerts = {}
+        for row in read_jsonl(root / "canh_bao.jsonl"):
+            if row.get("nguon") != "nrt" or row.get("trong_vn") is not True:
+                continue
+            # Một lượt bay có thể rơi vào hai lô: giữ bản ghi gom nhiều điểm ảnh nhất của mỗi quỹ đạo × ô.
+            key = (row["quy_dao"], row["o_lat"], row["o_lon"])
+            if key not in alerts or row["so_diem"] > alerts[key]["so_diem"]:
+                alerts[key] = row
+        cells = defaultdict(lambda: [0.0, 0, None, False, None, None])
+        for row in read_jsonl(root / "o_luot.jsonl"):
+            cell = cells[(row["qd"], row["o_lat"], row["o_lon"])]
+            cell[0] += row["tong_co"]
+            cell[1] += row["so_diem"]
+            cell[2] = row.get("nguong")
+            cell[3] = bool(row.get("trong_vn"))
+            cell[4] = row["ngay_vn"]
+            cell[5] = min(filter(None, (cell[5], row.get("chup_utc"))))
+        passes = {}
+        for row in granules:
+            item = passes.setdefault(row["quy_dao"], {"quy_dao": row["quy_dao"], "granules": [], "pixels": 0,
+                                                       "pixels_qa": 0, "backfill": True, "captured": None})
+            item["granules"].append(row["ten"])
+            item["pixels"] += row["so_diem"]
+            item["pixels_qa"] += row["so_diem_qa"]
+            item["backfill"] = item["backfill"] and row["nap_bu"]
+            if row.get("chup_vn_tu") and (not item["captured"] or row["chup_vn_tu"] < item["captured"]):
+                item["captured"] = row["chup_vn_tu"]
+                item["captured_end"] = row.get("chup_vn_den")
+            item.setdefault("nasa", []).append(row["tre_nasa_phut"] if row["so_diem"] else None)
+            item["published"] = max(filter(None, (item.get("published"), row.get("cmr"))))
+        cell_count = Counter(key[0] for key in cells)
+        for orbit, item in passes.items():
+            found = [row for key, row in alerts.items() if key[0] == orbit]
+            item.update(cells=cell_count.get(orbit, 0), alerts=len(found), nasa_minutes=mean(item.pop("nasa")),
+                        processing_seconds=mean(row.get("tre_xu_ly_s") for row in found),
+                        system_seconds=mean(row.get("tre_he_thong_s") for row in found),
+                        total_seconds=mean(row.get("tre_tong_s") for row in found),
+                        day=(datetime.fromisoformat(item["captured"].replace("Z", "+00:00")) + timedelta(hours=7)).date().isoformat()
+                        if item["captured"] else None)
+        ordered = sorted((item for item in passes.values() if item["captured"]), key=lambda item: item["captured"], reverse=True)
+        return {"passes": ordered, "alerts": alerts, "cells": dict(cells)}
+
+    def nrt_tables(self):
+        return self._nrt_tables(self.nrt_files())
+
+    def nrt_json(self, name):
+        path = self.nrt_dir() / name
+        if not path.is_file():
+            return {}
+        try:
+            return clean(json.loads(path.read_text(encoding="utf-8-sig")))
+        except json.JSONDecodeError:
+            return {}   # producer đang thay tệp; lần làm mới sau đọc lại
+
+    def stream_mode(self):
+        path = self.data / "stream" / "che_do.json"
+        try:
+            return json.loads(path.read_text(encoding="utf-8-sig")).get("che_do") if path.is_file() else None
+        except json.JSONDecodeError:
+            return None
+
+    def nrt(self):
+        tables = self.nrt_tables()
+        state = self.nrt_json("trang_thai.json")
+        fires = self.nrt_json("firms_24h.json")
+        batches = read_tail(self.nrt_dir() / "so_do_stream.jsonl", 30)
+        mode = self.stream_mode()
+        now = datetime.now(timezone.utc)
+
+        def age(stamp):
+            try:
+                return (now - datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))).total_seconds()
+            except ValueError:
+                return None
+
+        polled = age(state.get("cap_nhat"))
+        # producer ghi trạng thái sau mỗi lần hỏi CMR; quá một chu kỳ + 5 phút không ghi thì coi như đã dừng
+        running = mode == "nrt" and polled is not None and -120 <= polled <= state.get("chu_ky_s", 600) + 300
+        # 60 ô vượt cao nhất của mỗi lượt bay; tổng số cảnh báo của lượt nằm trong passes[].alerts
+        by_orbit = defaultdict(list)
+        for row in tables["alerts"].values():
+            by_orbit[row["quy_dao"]].append(row)
+        alerts = [row for rows in by_orbit.values() for row in sorted(rows, key=lambda row: -row["vuot_pct"])[:60]]
+        live = [item for item in tables["passes"] if not item["backfill"] and item["system_seconds"] is not None]
+        return {
+            "mode": mode, "running": running,
+            "state": {key: state.get(key) for key in ("bat_luc", "hoi_luc", "hoi_ke_tiep", "chu_ky_s", "so_granule_cmr",
+                                                      "so_granule_da_gui", "nap_bu_ngay", "loi_cuoi")},
+            "next_pass": state.get("luot_ke_tiep"),
+            "passes": tables["passes"],
+            "latest": tables["passes"][0] if tables["passes"] else None,
+            "latest_live": live[0] if live else None,
+            "alerts": alerts, "alert_count": len(tables["alerts"]),
+            "fires": {key: fires.get(key) for key in ("tai_luc", "so_diem", "nguon")} if fires else None,
+            "batch": batches[-1] if batches else None,
+            "days": sorted({item["day"] for item in tables["passes"] if item["cells"]}, reverse=True),
+        }
+
+    def nrt_map(self, orbit=None, day=None, include_fires=False):
+        tables = self.nrt_tables()
+        merged = defaultdict(lambda: [0.0, 0, None, False])
+        for (qd, iy, ix), (total, count, threshold, land, cell_day, _) in tables["cells"].items():
+            if (orbit is not None and qd != orbit) or (day is not None and cell_day != day):
+                continue
+            cell = merged[(iy, ix)]
+            cell[0] += total
+            cell[1] += count
+            cell[2] = threshold
+            cell[3] = land
+        cells, marks = [], []
+        for (iy, ix), (total, count, threshold, land) in merged.items():
+            if not count:
+                continue
+            value = total / count
+            cells.append([iy, ix, round(value, 6), count, threshold])
+            if land and threshold and value > threshold:
+                marks.append([iy, ix])
+        fires = []
+        if include_fires:
+            # FIRMS 24 giờ chỉ khớp lượt bay của hôm nay; ngày cũ hơn không có điểm cháy để vẽ
+            fires = [[lat, lon, 1] for lat, lon, *_ in self.nrt_json("firms_24h.json").get("diem", [])]
+        return {"cells": cells, "marks": marks, "fires": fires, "fire_count": len(fires),
+                "orbit": orbit, "day": day}
+
     def first_summary(self, *names):
         for name in names:
             path = self.summary_path(name)
@@ -569,6 +709,11 @@ class Sources:
             raise FileNotFoundError
         path = safe_file(self.docs / group, name)
         return {"markdown": path.read_text(encoding="utf-8-sig")}
+
+
+def mean(values):
+    values = [value for value in values if value is not None]
+    return fmean(values) if values else None
 
 
 def column(dataset, *names, required=True):

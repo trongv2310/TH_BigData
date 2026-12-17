@@ -5,6 +5,7 @@ STAGES = {
     "02": "Thu thập dữ liệu", "03": "Lưu trữ phân tán",
     "04": "Xử lý Spark batch", "05": "Phân tích và học máy",
     "06": "Streaming gần thực", "07": "Dashboard", "08": "Báo cáo và demo",
+    "09": "Dữ liệu thật gần thực",
 }
 
 # Kết luận ngắn dùng để tìm tới tài liệu nguồn. Số đo đầy đủ nằm trong JSONL.
@@ -43,6 +44,10 @@ EVIDENCE = {
     "stream": ["Phát lại qua Kafka và Spark", "Chu kỳ 5 giây, 30 giây và 5 giây với producer gửi tối đa", "Đủ bản ghi, thông lượng ≥ 5.000 bản ghi/giây. Độ trễ 5–15 giây (chu kỳ 5 giây) và 20–45 giây (chu kỳ 30 giây).", "Đủ 389.396 bản ghi mỗi lần. Độ trễ trung bình 5,3 / 21,0 giây ở hai chu kỳ. Producer đạt 14.941 bản ghi/giây ở mức tối đa.", "Đạt"],
     "chay_lai_toan_bo": ["Chạy lại toàn bộ pipeline", "Dùng dữ liệu thô đã tải. Đo từ khi bật cụm tới khi xuất và kiểm tra số dòng.", "Hoàn tất trong khoảng 25–30 phút và khớp số dòng của cả 8 phép kiểm.", "Hoàn tất trong 28,2 phút. Số dòng khớp cả 8 phép kiểm.", "Đạt"],
     "kiem_cheo_stream": ["Kiểm chéo streaming với batch", "So cảnh báo theo quỹ đạo × ô trên cùng dữ liệu tháng 03/2025", "Ít nhất 95% cảnh báo trùng nhau.", "Khi áp mặt nạ ô đất liền Việt Nam, khớp 100% theo batch và 99,65% theo stream.", "Đạt"],
+    "du_lieu_that": ["Dữ liệu thật Sentinel-5P NRTI", "Nạp bù 3 ngày, sau đó hỏi NASA mỗi 10 phút", "Trễ NASA 45–65 phút, trễ xử lý dưới 1 phút, khoảng 5% ô vượt P95", "Trễ NASA 42,6–50,5 phút, trễ xử lý 39–43 giây. Khoảng 30% ô đất liền vượt P95.", "Đạt một phần"],
+    "nrti_vs_offl": ["Đối chứng NRTI và OFFL", "Cùng quỹ đạo 47483 ngày 12/12/2026, so theo ô 0,1°", "Lệch dưới 1%", "Lệch trung vị −0,09%, r = 0,999. Vượt P95: 277 và 265 ô.", "Đạt"],
+    "lenh_demo": ["Thời gian lệnh demo", "Bật chế độ dữ liệu thật từ khi cụm tắt", "Khoảng 2,5 phút", "147,1 giây", "Đạt"],
+    "firms_24h": ["Điểm cháy FIRMS 24 giờ", "4 tệp công khai Đông Nam Á, lọc khung Việt Nam", "", "", ""],
     "kiem_tra_so_dong": ["Kiểm tra số dòng sau khi chạy lại", "Đếm bản ghi và điểm ảnh ở 8 phép kiểm", "Số dòng khớp lần chạy chuẩn.", "Khớp cả 8 phép kiểm.", "Đạt"],
 }
 

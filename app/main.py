@@ -80,6 +80,24 @@ def create_app(sources=None):
             raise HTTPException(422, "Ngày không hợp lệ.") from error
         return result(source.anomalies_on, day)
 
+    def nrt(request):
+        return result(source.nrt)
+
+    def nrt_map(request):
+        params = request.query_params
+        orbit, day = params.get("orbit", ""), params.get("day", "")
+        fires = params.get("fires", "false").lower()
+        try:
+            if fires not in {"true", "false", "1", "0"} or (orbit and not orbit.isdigit()) or (orbit and day):
+                raise ValueError
+            if day:
+                if len(day) != 10 or not PERIOD.fullmatch(day):
+                    raise ValueError
+                period_bounds(day)
+        except (ValueError, OverflowError) as error:
+            raise HTTPException(422, "Lượt bay hoặc ngày không hợp lệ.") from error
+        return result(source.nrt_map, int(orbit) if orbit else None, day or None, fires in {"true", "1"})
+
     def metric_catalog(request):
         return result(source.metric_catalog)
 
@@ -128,6 +146,8 @@ def create_app(sources=None):
         Route("/api/trends", trends),
         Route("/api/analysis/{topic}", analysis),
         Route("/api/analysis/ml/anomalies", anomalies),
+        Route("/api/stream/nrt", nrt),
+        Route("/api/stream/nrt/map", nrt_map),
         Route("/api/metrics/catalog", metric_catalog),
         Route("/api/metrics/rows", metric_rows),
         Route("/api/journal", journal),

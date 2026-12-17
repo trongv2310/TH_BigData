@@ -41,20 +41,20 @@ HOP = [
     ("cb", 14.1, 1.4, 2.6, 1.2, CAM, "Cảnh báo", "ô CO cao bất thường\nghi HDFS + topic canh_bao"),
     ("dash", 14.1, 3.6, 2.6, 1.1, XAM, "GĐ07 · Dashboard", "bản đồ, biểu đồ, cảnh báo\n+ metrics/so_do.jsonl"),
 ]
-# bản đã làm: số đo thật từ nhật ký 02–07 (thay dòng phụ của hộp cùng khoá)
+# bản đã làm: số đo thật từ nhật ký 02–09 (thay dòng phụ của hộp cùng khoá)
 THUC_TE = {
     "offl": ("Sentinel-5P CO L2 (OFFL)", "NetCDF · 01/2024–12/2025\n1.045/1.050 quỹ đạo, 488 MB"),
     "firms": ("NASA FIRMS", "CSV · VIIRS + MODIS\n241.457 điểm cháy"),
     "meteo": ("Open-Meteo", "JSON · 137 điểm 0,5°\n2.403.528 dòng giờ"),
-    "nrt": ("S5P đã tải (phát lại)", "tháng 03/2025, 45 file\n389.396 điểm ảnh (QD-009)"),
+    "nrt": ("S5P NRTI + FIRMS 24 giờ", "hỏi NASA CMR mỗi 10 phút\ntrễ NASA 43–51 phút (QD-011)"),
     "tai": ("GĐ02 · Thu thập", "Harmony cắt khung + biến\n0,30 MB/quỹ đạo (QD-006)"),
-    "prod": ("GĐ06 · Producer", "mỗi điểm ảnh 1 bản ghi JSON\n1.000–14.941 bản ghi/s"),
+    "prod": ("GĐ06/09 · Producer", "thật: ~20 nghìn điểm/lượt bay\nphát lại: tới 14.941 bản ghi/s"),
     "hdfs": ("GĐ03 · HDFS (4 DataNode)",
              "raw/ 637,6 MB (cả 24 tháng .nc)\ns5p_co/date=… 7.987.247 dòng\nParquet zstd, nhân bản 2\n8 bảng · 27,8 triệu dòng"),
     "kafka": ("Kafka 4.1.2 (KRaft)", "topic co_vetinh_s5p (3 partition)\nco_vetinh_canh_bao"),
     "spark": ("GĐ04–05 · Spark on YARN",
               "lọc qa > 0,5 · gộp lưới 0,1°/ngày\nghép điểm cháy 3×3 + thời tiết\nSQL · K-Means · GBT · P95"),
-    "sss": ("GĐ06 · Structured Streaming", "foreachBatch, trigger 5 s\ntrễ TB 5,3 s · khớp batch 100%"),
+    "sss": ("GĐ06 · Structured Streaming", "foreachBatch, trigger 5–10 s\nthật: xử lý ~40 s · phát lại: 5,3 s"),
     "kq": ("Kết quả batch", "o_ngay 3.297.596 dòng\ncụm, hồi quy, 134.973 ngưỡng\n(HDFS /output)"),
     "cb": ("Cảnh báo", "ô đất liền VN vượt P95\nHDFS + topic + file cho app"),
     "dash": ("GĐ07 · Dashboard", "8 màn, Starlette + JS\n+ metrics/so_do.jsonl"),
@@ -82,7 +82,7 @@ def main():
     for x, ten in ((1.5, "NGUỒN"), (4.8, "THU THẬP"), (8.25, "LƯU TRỮ"), (11.9, "XỬ LÝ"), (15.4, "KẾT QUẢ")):
         ax.text(x, 8.35, ten, ha="center", va="center", fontsize=11, color=CHU_MO, weight="bold")
     ax.text(0.2, 3.85, "NHÁNH BATCH (lịch sử) ↑", fontsize=9.5, color=XANH, weight="bold")
-    ax.text(0.2, 2.75, "NHÁNH STREAMING (gần thực" + (", chạy phát lại" if thuc_te else "") + ") ↓", fontsize=9.5, color=CAM, weight="bold")
+    ax.text(0.2, 2.75, "NHÁNH STREAMING (gần thực" + (": dữ liệu thật NASA, phát lại dự phòng" if thuc_te else "") + ") ↓", fontsize=9.5, color=CAM, weight="bold")
     ax.plot([0.2, 13.6], [3.3, 3.3], color="#e1e0d9", lw=1, ls="--")
 
     tam = {}
@@ -112,7 +112,7 @@ def main():
     ax.add_patch(FancyArrowPatch((11.9, 5.6), (11.9, 2.6), arrowstyle="-|>", mutation_scale=14, lw=1.2,
                                  color=XAM, ls=(0, (4, 3))))
     ax.text(12.0, 4.1, "ngưỡng P95\ntheo ô–tháng", fontsize=8.5, color=XAM, va="center")
-    chu_thich = ("Số trên hình là số đo thật (nhật ký 02–07, metrics/so_do.jsonl). Điều phối cả pipeline: chay_tat_ca.sh (QD-010)."
+    chu_thich = ("Số trên hình là số đo thật (nhật ký 02–09, metrics/so_do.jsonl). Điều phối cả pipeline: chay_tat_ca.sh (QD-010)."
                  if thuc_te else "Số trên hình là ước lượng lúc lập kế hoạch (10/12/2026), căn cứ ở docs/KE_HOACH.md; "
                  "số đo thật ghi trong metrics/so_do.jsonl và nhật ký từng giai đoạn.")
     ax.text(0.2, 0.45, chu_thich, fontsize=8.5, color=CHU_MO)

@@ -527,8 +527,8 @@ def chuong_1():
     muc("1.4. Phạm vi và giới hạn")
     gach("Không gian: khung toạ độ phủ đất liền Việt Nam; thống kê vùng chỉ tính ô lưới có ít nhất 50% diện tích là đất liền Việt Nam. "
          "Các bản đồ trong báo cáo đều thể hiện quần đảo Hoàng Sa và Trường Sa của Việt Nam.")
-    gach("Thời gian: lịch sử 2 năm 2024–2025; nhánh streaming chạy chế độ **phát lại** file tháng 03/2025 như thể file vừa về (QD-009). "
-         "Phần nối file NRT thật để ở hướng phát triển.")
+    gach("Thời gian: lịch sử 2 năm 2024–2025 cho nhánh batch. Nhánh streaming chạy **dữ liệu thật**: file Sentinel-5P NRT mà NASA vừa phát, "
+         "nạp bù 3 ngày gần nhất khi bật (QD-011); chế độ **phát lại** file tháng 03/2025 giữ làm dự phòng và để đo thông lượng, kiểm chéo (QD-009).")
     gach("Lưới phân tích 0,1° (khoảng 11 km), chọn bằng đo thử ba mức 0,05°/0,1°/0,25° (QD-005).")
     gach("Cụm chạy trên một máy (WSL Ubuntu 22.04): HDFS 4 DataNode, YARN, Spark 3.5.1, Kafka 4.1.2. Bốn DataNode cùng một ổ đĩa nên "
          "nhân bản chỉ minh hoạ cơ chế chịu lỗi, không tăng độ bền thật.")
@@ -537,12 +537,12 @@ def chuong_1():
     bang("Đặc trưng 5V của bài toán (số đo của đồ án)", ["Đặc trưng", "Thể hiện trong đồ án"], [
         ("Volume (khối lượng)", "khoảng 115 GB file CO toàn cầu mỗi năm đi qua Việt Nam (khảo sát 30/11/2026, khoảng 520 file/năm); "
          "cắt khung và biến tại nguồn còn 488 MB cho 2 năm; 27,8 triệu dòng trong 8 bảng trên HDFS"),
-        ("Velocity (tốc độ)", "file NRT có trên máy chủ NASA sau khoảng 0,9 giờ kể từ lúc chụp; nhánh streaming xử lý tới 14.941 bản ghi/giây, "
-         "trễ trong hệ thống trung bình 5,3 giây"),
+        ("Velocity (tốc độ)", "file NRT có trên NASA sau 43–51 phút kể từ lúc chụp (đo 16–17/12/2026); từ lúc thấy file tới khi có cảnh báo "
+         "khoảng 40 giây; khi phát lại, nhánh streaming xử lý tới 14.941 bản ghi/giây, trễ trong hệ thống trung bình 5,3 giây"),
         ("Variety (đa dạng)", "NetCDF/HDF5 (vệ tinh), CSV (điểm cháy), JSON (thời tiết), Shapefile (ranh giới); độ phân giải khác nhau "
          "(điểm ảnh 7 × 5,5 km, điểm cháy 375 m, thời tiết 0,5°)"),
         ("Veracity (độ tin cậy)", "trong 14.150.799 điểm ảnh trong khung, chỉ 56,4% có giá trị CO và 46,1% đạt qa > 0,5; có ngày chỉ 4% dùng được"),
-        ("Value (giá trị)", "bản đồ CO theo mùa, vùng; nhận diện vùng CO cao; cảnh báo ô vượt ngưỡng lịch sử P95 sau khoảng 5 giây kể từ lúc dữ liệu vào"),
+        ("Value (giá trị)", "bản đồ CO theo mùa, vùng; nhận diện vùng CO cao; bản đồ và cảnh báo ô vượt ngưỡng lịch sử P95 cho lượt bay của hôm nay"),
     ], rong=[3.6, 12.4], can_so=False)
 
     muc("1.6. Cấu trúc báo cáo")
@@ -749,16 +749,26 @@ chay_3x3 = (chay.withColumn("di", F.explode(lech)).withColumn("dj", F.explode(le
          cao_toi_da=9)
 
     muc("3.5. Luồng gần thực với Kafka và Structured Streaming")
-    doan("Nhánh streaming gồm ba phần, bật và tắt bằng một lệnh `pipeline/infra/demo_stream.sh bat|tat`:")
-    gach("**Producer** (`pipeline/stream/producer_phat_lai.py`, kafka-python) đọc file S5P đã tải, mỗi điểm ảnh trong khung là một bản ghi JSON "
-         "`{t, qd, lat, lon, co, qa, u, v, gui}` gửi vào topic `co_vetinh_s5p` (3 partition). Trường `gui` là giờ gửi để tính độ trễ.")
+    doan("Nhánh streaming gồm ba phần, bật và tắt bằng một lệnh `pipeline/infra/demo_stream.sh bat_that|bat|tat` "
+         "(`bat_that`: dữ liệu thật; `bat`: phát lại 03/2025):")
+    gach("**Producer dữ liệu thật** (`pipeline/stream/producer_nrt.py`) cứ 10 phút hỏi NASA CMR tìm file Sentinel-5P L2 CO bản NRT giao khung "
+         "Việt Nam, tải file mới bằng token Earthdata (Harmony chưa cắt được bản NRT nên tải nguyên file 15–35 MB, cắt khung khi đọc), mỗi điểm ảnh "
+         "trong khung là một bản ghi JSON `{t, qd, lat, lon, co, qa, u, v, gui, nguon, gr, t_cmr, t_ph}` gửi vào topic `co_vetinh_s5p` "
+         "(3 partition). `t_cmr` là lúc file có trên NASA, `t_ph` là lúc producer thấy file, `gui` là lúc gửi, để tách độ trễ của NASA và của hệ "
+         "thống. Lúc bật, producer nạp bù các lượt bay 3 ngày gần nhất nên lúc nào cũng có dữ liệu thật để xem; nó nhớ file đã gửi để không gửi "
+         "trùng, và tải điểm cháy FIRMS 24 giờ (file công khai) mỗi 30 phút.")
+    gach("**Producer phát lại** (`pipeline/stream/producer_phat_lai.py`) gửi lại file tháng 03/2025 đã tải với nhịp đặt trước (1.000–14.941 "
+         "bản ghi/giây), cùng schema, `nguon` = `phat_lai`. Hai chế độ dùng chung topic nên mỗi lúc chỉ chạy một.")
     gach("**Consumer** (`pipeline/stream/consumer_canh_bao.py`) là ứng dụng Spark Structured Streaming chạy trên YARN (2 executor). Mỗi "
          "micro-batch: lọc qa > 0,5, gán ô 0,1°, gộp theo quỹ đạo × ô, ghép ngưỡng P95 ô–tháng (bảng ~135 nghìn dòng, broadcast), giữ ô có ít nhất "
          "50% đất liền Việt Nam, ghi cảnh báo ra HDFS `/co_vetinh/stream/canh_bao`, topic `co_vetinh_canh_bao` và file cho dashboard.")
-    gach("**Số đo**: mỗi micro-batch ghi số bản ghi, thời gian xử lý, độ trễ trung bình và P95 (từ lúc producer gửi tới lúc ghi xong cảnh báo).")
-    doan("Nhánh này chạy chế độ **phát lại**: producer gửi lại dữ liệu tháng 03/2025 như thể file vừa về (QD-009). Lý do: file NRT thật chỉ có "
-         "2–3 file mỗi ngày đi qua Việt Nam, đều quanh 13:30, không đủ để đo thông lượng hay kiểm chéo. Phần sau Kafka giống hệt khi nối file "
-         "NRT thật; muốn nối chỉ cần đổi chỗ producer lấy file.")
+    gach("**Số đo**: mỗi micro-batch ghi số bản ghi, thời gian xử lý, độ trễ trung bình và P95 (từ lúc producer gửi tới lúc ghi xong cảnh báo); "
+         "với dữ liệu thật ghi thêm trễ NASA (chụp → có trên NASA) và trễ hệ thống (có trên NASA → cảnh báo).")
+    gach("**Bản đồ lượt bay**: với dữ liệu thật, consumer ghi thêm mọi ô quỹ đạo × ô (tổng CO, số điểm ảnh, ngưỡng) để dashboard vẽ cột CO của "
+         "lượt bay gần nhất so với ngưỡng. Gom ngay trong consumer thay vì thêm một job Spark định kỳ, vì máy demo chỉ đủ RAM cho một ứng dụng "
+         "streaming; ghi tổng và số điểm nên cộng dồn đúng khi một lượt bay rơi vào hai micro-batch.")
+    doan("Vệ tinh qua Việt Nam mỗi ngày một lượt, chụp khoảng 12:45–14:30 giờ Việt Nam, nên dữ liệu thật thưa: 1–2 file mỗi ngày. Chế độ phát lại "
+         "(QD-009) bù chỗ thưa này: luồng dày, lặp lại được, có đáp án batch để kiểm chéo. Phần sau Kafka giống hệt nhau ở hai chế độ.")
     ma_nguon('''def xu_ly(batch, batch_id):                      # chạy cho mỗi micro-batch
     d = batch.select(F.from_json(F.col("value").cast("string"), SCHEMA).alias("r")).select("r.*")
     o = (d.where("qa > 0.5")
@@ -775,17 +785,21 @@ q = (nguon.writeStream.foreachBatch(xu_ly).trigger(processingTime="5 seconds")
      .option("checkpointLocation", f"{HDFS}/stream/_checkpoint/...").start())''',
              "Trích rút gọn pipeline/stream/consumer_canh_bao.py")
     hinh(MC / "cmd-03-kafka-demo.png", "Topic co_vetinh_s5p có 3 partition; producer và consumer đang chạy, số cảnh báo đã ghi", cao_toi_da=5)
-    hinh(MC / "spark-streaming-chi-tiet.png", "Spark UI của truy vấn streaming: tốc độ vào khoảng 1.000 bản ghi/giây, tốc độ xử lý và thời gian "
-         "từng micro-batch", cao_toi_da=12)
+    hinh(MC / "spark-streaming-chi-tiet.png", "Spark UI của truy vấn streaming khi phát lại: tốc độ vào khoảng 1.000 bản ghi/giây, tốc độ xử lý "
+         "và thời gian từng micro-batch", cao_toi_da=12)
 
     muc("3.6. Dashboard trực quan")
     doan("Dashboard (`app/`) dùng Starlette và Uvicorn phục vụ API và giao diện tĩnh trên cổng 8765; PyArrow đọc các bảng Parquet mà Spark đã "
          "xuất ra `data/app/` (28 mục, chỉ đọc cột cần). Giao diện viết bằng JavaScript thuần, bản đồ lưới vẽ bằng Canvas, biểu đồ bằng SVG, "
          "chạy không cần Internet (QD-app-01). Có 8 màn: Tổng quan, Bản đồ CO, TP.HCM và xu hướng, CO và điểm cháy, Phân tích và ML, Gần thời gian "
-         "thực, Hệ thống Big Data (mọi số đo trong `metrics/`), Nhật ký. Màn Gần thời gian thực tự đọc cảnh báo mới mỗi 10 giây. Bản đồ có Hoàng Sa "
-         "và Trường Sa. Kiểm tra bằng 11 test API và Playwright trên 8 màn, hai chủ đề sáng/tối, hai kích thước màn hình.")
+         "thực, Hệ thống Big Data (mọi số đo trong `metrics/`), Nhật ký. Màn Gần thời gian thực có nút chọn **Dữ liệu thật / Phát lại**: chế độ thật hiện "
+         "giờ chụp của lượt bay gần nhất, bản đồ cột CO lượt bay đó so với ngưỡng, cảnh báo, điểm cháy 24 giờ, độ trễ NASA và hệ thống, giờ dự kiến "
+         "của lượt kế tiếp; màn Bản đồ CO có thêm bước xem các ngày dữ liệu thật. Bản đồ có Hoàng Sa và Trường Sa. Kiểm tra bằng 12 test API và "
+         "Playwright trên 8 màn (màn Gần thời gian thực ở cả hai chế độ), hai chủ đề sáng/tối, hai kích thước màn hình.")
     hinh(MC / "app-ban-do.png", "Màn Bản đồ CO: lưới 0,1° theo ngày, lớp điểm cháy FIRMS", cao_toi_da=10)
-    hinh(MC / "app-streaming.png", "Màn Gần thời gian thực khi demo đang phát lại: cảnh báo mới theo tỉnh, mức vượt P95, kiểm chéo với batch",
+    hinh(MC / "app-du-lieu-that.png", "Màn Gần thời gian thực, chế độ dữ liệu thật (chụp 18/12/2026): lượt bay 17/12 lúc 13:08, bản đồ cột CO, "
+         "ô vượt P95 viền đỏ, điểm cháy FIRMS 24 giờ, độ trễ NASA, lượt kế tiếp dự kiến", cao_toi_da=12)
+    hinh(MC / "app-streaming.png", "Màn Gần thời gian thực khi phát lại 03/2025: cảnh báo mới theo tỉnh, mức vượt P95, kiểm chéo với batch",
          cao_toi_da=12)
     hinh(MC / "app-phan-tich.png", "Màn Phân tích và ML: tương quan có trễ, phân cụm, hồi quy, ngưỡng P95", cao_toi_da=12)
 
@@ -922,7 +936,20 @@ def chuong_4():
     hinh(HINH / "04-do-phu-ngay.png", "Số ô đất liền có CO dùng được theo ngày", cao_toi_da=6)
 
     muc("4.6. Kết quả nhánh streaming")
-    doan("Câu hỏi 3: mỗi cấu hình phát lại cùng 389.396 bản ghi của tháng 03/2025, chạy 1 lần.")
+    doan("Câu hỏi 3, trên dữ liệu thật: bật `demo_stream.sh bat_that` lúc 00:55 ngày 18/12/2026 (lệnh mất 147 giây từ khi cụm tắt), producer nạp "
+         "bù các lượt bay 3 ngày gần nhất mà NASA còn giữ. Số đo của từng lượt bay (nhật ký 09):")
+    bang("Dữ liệu thật Sentinel-5P NRT theo lượt bay (nạp bù)", ["Lượt bay (giờ VN)", "Granule", "Tải", "Điểm ảnh", "Cảnh báo",
+                                                                 "Ô đất liền vượt P95", "Trễ NASA", "Trễ xử lý"], [
+        ("16/12 13:27, QĐ 47540", "2", "41,9 MB", "23.336", "702", "30,4%", "50,5 phút", "42,8 s"),
+        ("17/12 13:08, QĐ 47554", "2", "51,4 MB", "17.339", "722", "31,4%", "42,6 phút", "39,4 s"),
+    ], rong=[3.6, 1.4, 1.8, 1.8, 1.6, 2.2, 1.8, 1.8], co=10)
+    doan("Từ lúc vệ tinh chụp tới lúc có cảnh báo, gần như toàn bộ thời gian là của NASA (43–51 phút); hệ thống thêm khoảng 40 giây, phần lớn là "
+         "tải file. Hai lượt này là nạp bù nên chưa có trễ chờ phát hiện; với lượt nhận trực tiếp, phần chờ thêm tối đa một chu kỳ hỏi (10 phút).")
+    doan("Khoảng 30% ô đất liền vượt ngưỡng, cao hơn nhiều so với 5% của định nghĩa P95. Để biết có phải do bản NRT lệch bản OFFL (ngưỡng tính "
+         "từ OFFL) hay không, nhóm so cùng quỹ đạo 47483 ngày 12/12/2026 ở cả hai bản: trên 6.638 ô chung, cột CO trung bình 0,04074 và 0,04073 "
+         "mol/m², lệch trung vị −0,09%, tương quan r = 0,999; số ô đất liền vượt P95 là 277 và 265. Vậy tỉ lệ vượt cao là do cột CO tháng 12/2026 "
+         "cao hơn tháng 12 của 2024–2025, không phải do nguồn dữ liệu.")
+    doan("Thông lượng và độ đúng của phần sau Kafka đo bằng chế độ phát lại: mỗi cấu hình phát lại cùng 389.396 bản ghi của tháng 03/2025, chạy 1 lần.")
     bang("Số đo streaming theo cấu hình", ["Cấu hình", "Gửi / nhận", "Tốc độ producer", "Số batch", "Độ trễ TB", "p95 lớn nhất", "Xử lý 1 batch"], [
         ("trigger 5 s, 5.000 bản ghi/s", "389.396 / 389.396", "5.000/s", "17", "**5,3 s**", "12,6 s", "2,6 s"),
         ("trigger 30 s, 5.000 bản ghi/s", "389.396 / 389.396", "5.000/s", "4", "21,0 s", "35,7 s", "5,3 s"),
@@ -938,9 +965,7 @@ def chuong_4():
         ("có mặt nạ đất liền (hiện hành)", "1.709", "1.715", "1.709", "**100%**", "**99,65%**"),
     ], rong=[4.6, 2.2, 2.2, 1.8, 2.4, 2.4], co=10.5)
     doan("Mọi cảnh báo batch đều có trong stream; 6 cảnh báo stream thừa là các ô có quỹ đạo bị cắt sang 2 micro-batch (một nửa quỹ đạo vượt "
-         "ngưỡng dù cả quỹ đạo thì không). Muốn khớp tuyệt đối cần cửa sổ theo thời gian quét (watermark) thay vì theo batch. Khi nối dữ liệu NRT "
-         "thật, cảnh báo sẽ đến sau lúc vệ tinh chụp khoảng 1 giờ: phần lớn là thời gian NASA xử lý (khoảng 0,9 giờ; ngày 16/12/2026 đo được "
-         "45–65 phút), hệ thống chỉ thêm khoảng 5 giây.")
+         "ngưỡng dù cả quỹ đạo thì không). Muốn khớp tuyệt đối cần cửa sổ theo thời gian quét (watermark) thay vì theo batch.")
 
     muc("4.7. Đối chiếu với tiêu chí môn học và với đề xuất")
     bang("Đối chiếu thang điểm phần app", ["Tiêu chí (điểm)", "Đồ án đáp ứng bằng", "Minh chứng"], [
@@ -959,7 +984,8 @@ def chuong_4():
         ("Harmony cắt khung Việt Nam", "cắt khung và chỉ lấy ~11 biến", "nhỏ hơn 4,8 lần (0,30 so với 1,43 MB/quỹ đạo)", "006"),
         ("giữ vài tháng .nc ở vùng raw", "giữ cả 24 tháng (488 MB)", "đã cắt biến nên đủ chỗ", "006"),
         ("Parquet (chưa chọn kiểu nén)", "Parquet zstd, nhân bản 2", "nhỏ hơn CSV 5,2 lần, truy vấn nhanh nhất", "008"),
-        ("producer hỏi file NRT và FIRMS NRT mới", "phát lại file OFFL tháng 03/2025", "NRT thật quá thưa để đo và demo", "009"),
+        ("producer hỏi file NRT và FIRMS NRT mới", "làm đúng; thêm chế độ phát lại 03/2025; FIRMS lấy file 24 giờ công khai thay API",
+         "dữ liệu thật chỉ 1–2 file/ngày, không đủ để đo thông lượng; không có khoá API FIRMS", "009, 011"),
         ("Airflow điều phối batch (dự kiến)", "script `chay_tat_ca.sh`", "không có việc chạy theo lịch; tiết kiệm RAM", "010"),
     ], rong=[4.0, 4.2, 6.2, 1.6], co=10.5, can_so=False)
 
@@ -973,18 +999,20 @@ def chuong_5():
     gach("Dựng cụm HDFS 4 DataNode, YARN, Spark, Kafka; lưu 8 bảng Parquet zstd (27,8 triệu dòng) và chọn cấu hình lưu trữ bằng thí nghiệm có "
          "đối chứng. Toàn bộ pipeline chạy lại bằng một lệnh trong 28,2 phút, kết quả khớp tuyệt đối.")
     gach("Trả lời ba câu hỏi: (1) cột CO mùa khô cao hơn mùa mưa 1,49 lần, cao nhất Hà Nội và miền Bắc; (2) CO liên hệ dương nhưng yếu với điểm "
-         "cháy, rõ nhất ở Tây Bắc mùa khô khi trễ 2 ngày (r = 0,219); (3) luồng Kafka + Structured Streaming cảnh báo ô vượt P95 với độ trễ khoảng "
-         "5 giây trong hệ thống, khớp batch 100% / 99,65%.")
+         "cháy, rõ nhất ở Tây Bắc mùa khô khi trễ 2 ngày (r = 0,219); (3) luồng Kafka + Structured Streaming chạy trên dữ liệu thật của NASA, cảnh báo ô vượt "
+         "P95 khoảng 40 giây sau khi file có trên NASA (NASA mất 43–51 phút kể từ lúc chụp); khi phát lại, trễ trong hệ thống khoảng 5 giây và "
+         "khớp batch 100% / 99,65%.")
     gach("Dashboard 8 màn đọc trực tiếp kết quả và mọi số đo của đồ án.")
     muc("5.2. Hạn chế")
-    gach("Nhánh streaming mới chạy phát lại, chưa nối file NRT và FIRMS NRT thật (QD-009).")
+    gach("Ngưỡng P95 tính từ 2024–2025: tháng 12/2026 khoảng 30% ô đất liền vượt ngưỡng, nên cảnh báo nhiều hơn ý nghĩa \"5% cao nhất\".")
+    gach("Dữ liệu thật chỉ 1–2 file mỗi ngày quanh 13:30; ngoài khung giờ đó dashboard hiện lượt bay gần nhất và giờ dự kiến của lượt kế tiếp.")
     gach("Học máy cải thiện ít so với mốc khí hậu (GBT −1,3% RMSE); điểm cháy tại chỗ chỉ giải thích phần nhỏ biến động CO.")
     gach("Cụm chạy trên một máy, bốn DataNode chung một ổ đĩa: nhân bản chỉ minh hoạ cơ chế; các thí nghiệm hiệu năng chỉ chạy 1 lần mỗi cấu hình.")
     gach("Gộp theo micro-batch có thể chia đôi một quỹ đạo (6 cảnh báo thừa trên 1.715).")
     gach("Ranh giới tỉnh dùng GADM 4.1 (63 tỉnh, trước khi sáp nhập từ 01/07/2025).")
     muc("5.3. Hướng phát triển")
-    gach("Thêm producer hỏi NASA CMR mỗi 10 phút, tải file NRT mới (có sẵn khoảng 14:10–14:30 giờ Việt Nam mỗi ngày), gửi vào cùng topic; thêm "
-         "luồng FIRMS 24 giờ; khi đó dùng Airflow cho phần batch chạy bù hằng ngày.")
+    gach("Ngưỡng cập nhật theo năm hoặc theo cửa sổ trượt; đưa dữ liệu thật đã nhận vào batch hằng ngày (khi đó dùng Airflow cho phần chạy bù); "
+         "điểm cháy qua API FIRMS nhiều lần trong ngày.")
     gach("Mở rộng đặc trưng: điểm cháy vùng rộng hơn (Lào, Campuchia, Myanmar, ngược hướng gió), trễ 3–5 ngày, gió hướng về ô; dự báo theo vùng thay "
          "vì từng ô.")
     gach("Dùng cửa sổ theo thời gian quét (watermark) trong Structured Streaming để gộp đúng cả quỹ đạo.")
@@ -1054,12 +1082,12 @@ def phu_luc():
         ("`pipeline/thu_thap/`", "tải S5P qua Harmony, FIRMS, Open-Meteo; thí nghiệm cắt A/B/C"),
         ("`pipeline/infra/`", "bật/tắt cụm, cấu hình YARN, nộp job Spark, demo và thí nghiệm streaming"),
         ("`pipeline/jobs/`", "job Spark: chuyển Parquet, o_ngay, phân tích GĐ05, kiểm tra số dòng, kiểm chéo stream, xuất cho app"),
-        ("`pipeline/stream/`", "producer phát lại, consumer Structured Streaming"),
+        ("`pipeline/stream/`", "producer dữ liệu thật (NRT), producer phát lại, consumer Structured Streaming"),
         ("`pipeline/tools/`", "ghi và vẽ số đo, kiểm kê dữ liệu, vẽ kết quả, chụp minh chứng, dựng báo cáo và slide"),
         ("`pipeline/chay_tat_ca.sh`", "chạy cả pipeline một lệnh"),
         ("`app/`", "dashboard: API Starlette (`main.py`, `sources.py`), giao diện `web/`, test `tests/`"),
         ("`metrics/so_do.jsonl`", "mọi số đo của đồ án"),
-        ("`docs/nhat-ky/`, `docs/quyet-dinh/`", "nhật ký từng giai đoạn, quyết định kỹ thuật QD-001 đến QD-010"),
+        ("`docs/nhat-ky/`, `docs/quyet-dinh/`", "nhật ký từng giai đoạn, quyết định kỹ thuật QD-001 đến QD-011"),
         ("`docs/hinh/`", "hình vẽ từ số đo; `minh-chung/` ảnh chụp lúc chạy thật"),
         ("`data/raw/`, `data/app/`", "dữ liệu tải về (không nộp kèm), dữ liệu xuất cho dashboard"),
     ], rong=[5.2, 10.8], co=10.5, can_so=False)

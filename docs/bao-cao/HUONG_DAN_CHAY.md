@@ -58,7 +58,8 @@ Thời gian ghi bên cạnh là số đo ngày 10–11/12/2026 trên máy demo. 
 | Bật cụm | `bash pipeline/infra/bat.sh` | 45–55 s |
 | Chạy rút gọn để trình diễn | `bash pipeline/chay_tat_ca.sh --bo-qua-tai --giai-doan 04,app,kt` | 5,6 phút |
 | Chỉ kiểm số dòng 8 bảng | `bash pipeline/chay_tat_ca.sh --bo-qua-tai --giai-doan kt` | 46 s |
-| Bật streaming | `bash pipeline/infra/demo_stream.sh bat` | ~35 s |
+| Bật streaming, dữ liệu thật | `bash pipeline/infra/demo_stream.sh bat_that` | ~2,5 phút từ khi cụm tắt (đo 147 s); nạp bù 3 ngày chạy nền thêm 3–4 phút |
+| Bật streaming, phát lại 03/2025 (dự phòng) | `bash pipeline/infra/demo_stream.sh bat` | ~35 s |
 | Xem trạng thái streaming | `bash pipeline/infra/demo_stream.sh trang_thai` | |
 | Dashboard (PowerShell trên Windows) | `powershell -ExecutionPolicy Bypass -File .\app\chay.ps1` → http://127.0.0.1:8765 | ~3 s |
 | Tắt streaming, tắt cụm | `bash pipeline/infra/demo_stream.sh tat` rồi `bash pipeline/infra/tat.sh` | ~25 s |
@@ -66,7 +67,9 @@ Thời gian ghi bên cạnh là số đo ngày 10–11/12/2026 trên máy demo. 
 Trang web: HDFS http://localhost:9870 · YARN http://localhost:8088 · Spark UI của luồng `http://localhost:8088/proxy/<application_id>/`
 (dòng cuối của `demo_stream.sh bat` in sẵn link; không dùng `localhost:4040`).
 
-Chạy lệnh bash từ PowerShell một dòng: `wsl -d Ubuntu-22.04 -- bash -c "cd /mnt/f/HK1_Nam04/TH_BigData && bash pipeline/infra/demo_stream.sh bat"`.
+Chạy lệnh bash từ PowerShell một dòng: `wsl -d Ubuntu-22.04 -- bash -c "cd /mnt/f/HK1_Nam04/TH_BigData && bash pipeline/infra/demo_stream.sh bat_that"`.
+Chế độ dữ liệu thật cần mạng và token Earthdata (`~/.earthdata_token` trong WSL hoặc trong thư mục người dùng Windows). Lượt bay qua VN mỗi ngày chụp khoảng 12:45–14:30,
+có trên NASA sau 45–60 phút; muốn có lượt của chính ngày demo thì bật trước và xem sau khoảng 14:30.
 
 ## 5. Lỗi hay gặp
 

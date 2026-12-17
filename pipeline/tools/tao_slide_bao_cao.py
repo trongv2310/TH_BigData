@@ -365,18 +365,18 @@ def s_ket_qua_chinh():
     sl = B.slide_moi("Kết quả chính: trả lời ba câu hỏi", "T", 50,
                      "Tóm lại phần phân tích, đây là câu trả lời ngắn cho ba câu hỏi ban đầu. Một: cột CO mùa khô cao hơn mùa mưa 1,49 lần trên cả nước, Hà Nội cao nhất "
                      "với 0,058 mol trên mét vuông. Hai: điểm cháy có liên hệ dương nhưng yếu; mạnh nhất ở Tây Bắc mùa khô với độ trễ hai "
-                     "ngày, hệ số 0,219. Ba: cảnh báo gần thực làm được; trong hệ thống chỉ trễ khoảng 5 giây, và khi tính lại bằng batch "
-                     "thì khớp 100 phần trăm, luồng đang chạy chế độ phát lại dữ liệu tháng 3 năm 2025. Phần luồng gần thực này bạn Sang "
-                     "trình bày ngay sau đây.")
+                     "ngày, hệ số 0,219. Ba: cảnh báo gần thực làm được trên dữ liệu thật của NASA; NASA mất khoảng 45 phút để phát file, "
+                     "hệ thống chỉ thêm khoảng 40 giây, và khi phát lại tháng 3 năm 2025 rồi tính lại bằng batch thì khớp 100 phần trăm. "
+                     "Phần luồng gần thực này bạn Sang trình bày ngay sau đây.")
     cot = [("map", "CO theo vùng, mùa", "1,49 lần",
             ["Mùa khô (T1–T4) so với mùa mưa (T6–T10), cả nước 0,0430 / 0,0288 mol/m²",
              "Hà Nội cao nhất: 0,0580 mùa khô", "K-Means tách 2 cụm Bắc / Nam"]),
            ("flame", "CO và điểm cháy", "r = 0,219",
             ["Dương nhưng yếu; mạnh nhất Tây Bắc mùa khô, trễ 2 ngày", "Cả nước 0,07–0,10; mùa mưa gần 0",
              "GBT chỉ hơn mốc khí hậu 1,3%"]),
-           ("bell", "Cảnh báo gần thực", "~5 giây",
-            ["Độ trễ trong hệ thống (trigger 5 s), phát lại 03/2025", "Khớp batch 100% / 99,65%",
-             "Thực tế cộng trễ NASA ~0,9 giờ"])]
+           ("bell", "Cảnh báo gần thực", "~40 giây",
+            ["Dữ liệu thật NASA: từ lúc thấy file tới cảnh báo", "NASA phát file sau 43–51 phút (16–17/12)",
+             "Phát lại 03/2025: khớp batch 100% / 99,65%"])]
     for i, (ic, td, so, dong) in enumerate(cot):
         x = 0.8 + i * 6.2
         hop(sl, x, 2.6, 5.8, 6.6, NEN_THE)
@@ -491,12 +491,12 @@ def s_chat_luong():
 def s_5v():
     sl = B.slide_moi("Vì sao đây là bài toán Big Data: 5V đo được", "K", 50,
                      "Năm chữ V với số đo thật. Volume: nếu tải nguyên file thì khoảng 115 GB mỗi năm; cắt tại nguồn còn 488 MB cho hai năm, "
-                     "chính việc cắt này là một bước xử lý dữ liệu lớn. Velocity: NASA phát file gần thực sau khoảng 0,9 giờ, hệ thống "
+                     "chính việc cắt này là một bước xử lý dữ liệu lớn. Velocity: NASA phát file gần thực sau 43 đến 51 phút, hệ thống "
                      "xử lý tới 14.941 bản ghi mỗi giây. Variety: ba định dạng NetCDF, CSV, JSON, khác độ phân giải. Veracity: chỉ 46,1 "
                      "phần trăm điểm ảnh dùng được. Value: cảnh báo từng ô CO cao, bản đồ theo mùa, so sánh vùng. Tiếp theo, bạn Đăng "
                      "trình bày kiến trúc và phần lưu trữ phân tán.")
     v = [("db", "Volume", "~115 GB", "dữ liệu CO thô mỗi năm nếu tải nguyên file; cắt ở nguồn còn 488 MB cho 2 năm"),
-         ("timer", "Velocity", "~0,9 giờ", "NASA phát file gần thực sau lúc chụp; luồng xử lý tới 14.941 bản ghi/s"),
+         ("timer", "Velocity", "43–51 ph", "NASA phát file gần thực sau lúc chụp (đo 16–17/12); luồng xử lý tới 14.941 bản ghi/s"),
          ("layers", "Variety", "3 dạng", "NetCDF (vệ tinh), CSV (điểm cháy), JSON (thời tiết); 5,5×7 km so với 375 m"),
          ("shield", "Veracity", "46,1%", "điểm ảnh trong khung dùng được (qa > 0,5); mây che, cờ chất lượng"),
          ("target", "Value", "P95 / ô", "cảnh báo ô ~11 km vượt ngưỡng cùng tháng; bản đồ mùa, so vùng")]
@@ -516,15 +516,15 @@ def s_kien_truc():
     sl = B.mau[9]
     doi = {"TextBox 2": "Kiến trúc hệ thống đã triển khai",
            "TextBox 6": "S5P OFFL", "TextBox 7": "NetCDF 2024–2025",
-           "TextBox 14": "S5P phát lại", "TextBox 15": "file đã tải, QD-009",
+           "TextBox 14": "S5P NRTI thật", "TextBox 15": "NASA, hỏi mỗi 10 phút",
            "TextBox 19": "JSON thời tiết",
            "TextBox 23": "chay_tat_ca.sh: chạy cả pipeline một lệnh, tự kiểm số dòng (QD-010)",
            "TextBox 29": "Harmony: khung VN + 11 biến",
            "TextBox 33": "Chuyển đổi", "TextBox 34": "Spark: NetCDF → Parquet",
            "TextBox 39": "Parquet zstd, nhân bản 2",
            "TextBox 44": "YARN: SQL, K-Means, GBT, P95",
-           "TextBox 46": "NHÁNH STREAMING (phát lại)",
-           "TextBox 50": "phát lại file S5P vào Kafka, 1.000–14.941 bản ghi/s",
+           "TextBox 46": "NHÁNH STREAMING (dữ liệu thật)",
+           "TextBox 50": "file NRT mới vào Kafka; phát lại 03/2025 dự phòng",
            "TextBox 54": "topic co_vetinh_s5p, 3 partition",
            "TextBox 58": "lọc qa, gán ô 0,1°, so ngưỡng P95",
            "TextBox 61": "Cảnh báo", "TextBox 62": "ghi HDFS, topic, file cho app",
@@ -536,7 +536,8 @@ def s_kien_truc():
               "Em là Đăng. Đây là kiến trúc đã chạy thật, hai nhánh như đề xuất. Nhánh batch: Harmony cắt khung Việt Nam và 11 biến, "
               "Spark chuyển NetCDF sang Parquet nén zstd trên HDFS, rồi Spark trên YARN chạy SQL, K-Means, GBT và tính ngưỡng P95. "
               "Thay cho Airflow, nhóm viết một script chạy cả pipeline bằng một lệnh và tự đếm lại số dòng. Nhánh streaming: producer "
-              "phát lại file Sentinel-5P đã tải vào Kafka, Spark Structured Streaming lọc, gán ô, so ngưỡng và ghi cảnh báo. "
+              "hỏi NASA mỗi 10 phút, tải file Sentinel-5P gần thực mới và gửi vào Kafka, Spark Structured Streaming lọc, gán ô, so "
+              "ngưỡng và ghi cảnh báo; chế độ phát lại tháng 3/2025 giữ làm dự phòng. "
               "Kết quả hai nhánh đều lên dashboard.")
 
 
@@ -772,31 +773,33 @@ def s_hoi_quy():
 
 def s_streaming():
     sl = B.slide_moi("Streaming gần thực: Kafka + Structured Streaming", "S", 50,
-                     "Em là Sang, em trình bày nhánh streaming. Producer đọc file Sentinel-5P đã tải của tháng 3 năm 2025, tách từng điểm "
-                     "ảnh trong khung Việt Nam thành một bản ghi JSON và gửi vào Kafka như thể file vừa về. Spark Structured Streaming chạy "
-                     "trên YARN đọc topic, mỗi micro-batch lọc qa, gán ô 0,1 độ, gộp theo quỹ đạo và ô, so với ngưỡng P95 cùng ô cùng tháng "
-                     "từ batch, chỉ cảnh báo ô có ít nhất một nửa là đất liền Việt Nam. Cảnh báo ghi ra HDFS, một topic Kafka và file cho "
-                     "dashboard. Đây là chế độ phát lại; muốn dùng file gần thực thật của NASA chỉ cần đổi chỗ producer lấy file.")
-    chuoi_buoc(sl, [("satellite", "File S5P", "tháng 03/2025, 45 file, 389.396 điểm ảnh"),
-                    ("download", "Producer", "kafka-python, mỗi điểm ảnh một bản ghi JSON"),
+                     "Em là Sang, em trình bày nhánh streaming. Producer cứ 10 phút hỏi NASA, thấy file Sentinel-5P gần thực mới thì tải "
+                     "về, tách từng điểm ảnh trong khung Việt Nam thành một bản ghi JSON và gửi vào Kafka; lúc bật thì nạp bù ba ngày gần "
+                     "nhất. Spark Structured Streaming chạy trên YARN đọc topic, mỗi micro-batch lọc qa, gán ô 0,1 độ, gộp theo quỹ đạo và "
+                     "ô, so với ngưỡng P95 cùng ô cùng tháng từ batch, chỉ cảnh báo ô có ít nhất một nửa là đất liền Việt Nam. Lượt bay "
+                     "ngày 16 và 17/12, NASA mất 43 đến 51 phút để phát file, hệ thống chỉ thêm khoảng 40 giây. Tháng 12 năm nay khoảng "
+                     "30 phần trăm ô vượt ngưỡng; nhóm đã so bản gần thực với bản OFFL cùng quỹ đạo, khớp 0,999, nên đây là CO năm nay "
+                     "cao hơn chứ không phải lỗi nguồn.")
+    chuoi_buoc(sl, [("satellite", "NASA CMR", "file S5P NRTI mới, hỏi mỗi 10 phút; nạp bù 3 ngày"),
+                    ("download", "Producer", "tải, cắt khung VN, mỗi điểm ảnh một bản ghi JSON"),
                     ("send", "Kafka", "topic co_vetinh_s5p, 3 partition"),
                     ("zap", "Spark SS", "trên YARN; foreachBatch: lọc qa, gán ô, so P95 ô–tháng"),
                     ("bell", "Cảnh báo", "ô ≥ 50% đất liền VN → HDFS, topic, dashboard")], 2.65, d=1.15, co_td=21,
                co_mt=17, mau_cuoi=CAM)
-    ds = [("trigger 5–10 s", "chu kỳ micro-batch (thí nghiệm 5 s / 30 s; demo 10 s)"),
-          ("134.973", "ngưỡng P95 ô–tháng do batch tính, consumer đọc từ HDFS"),
-          ("6.824 → 1.717", "cảnh báo trước / sau khi áp mặt nạ đất liền VN")]
+    ds = [("43–51 phút", "trễ NASA: chụp → file có trên NASA (lượt 16, 17/12)"),
+          ("~40 giây", "trễ xử lý: producer thấy file → cảnh báo"),
+          ("~30%", "ô đất liền vượt P95 tháng 12/2026; NRTI khớp OFFL r = 0,999")]
     for i, (so, mt) in enumerate(ds):
         o_so(sl, 0.8 + i * 6.2, 5.85, 5.8, 1.75, so, mt, co_so=26)
-    ghi_chu_cam(sl, 0.8, 7.95, 18.4, 1.65, "Chế độ PHÁT LẠI (QD-009): ",
-                "dữ liệu 03/2025 được gửi lại như vừa về để đo được thông lượng, độ trễ và kiểm chéo với batch. File gần thực "
-                "thật chỉ 2–3 file/ngày qua VN; nối vào chỉ đổi chỗ producer lấy file. Trễ thật = NASA ~0,9 giờ + hệ thống ~5 s.", 17)
+    ghi_chu_cam(sl, 0.8, 7.95, 18.4, 1.65, "Hai chế độ (QD-011): ",
+                "dữ liệu thật là chế độ chính; vệ tinh qua VN mỗi ngày một lượt (chụp khoảng 12:45–14:30), dashboard hiện lượt gần nhất "
+                "và giờ dự kiến lượt kế tiếp. Phát lại 03/2025 (QD-009) dùng để đo thông lượng và kiểm chéo với batch (slide sau).", 17)
     return sl
 
 
 def s_so_do_stream():
-    sl = B.slide_moi("Streaming: độ trễ, thông lượng, kiểm chéo với batch", "S", 50,
-                     "Ba cấu hình cùng phát lại 389.396 bản ghi, cả ba lần consumer nhận đủ, không mất bản ghi nào. Trigger 5 giây cho độ "
+    sl = B.slide_moi("Streaming khi phát lại: độ trễ, thông lượng, kiểm chéo", "S", 50,
+                     "Để đo thông lượng và kiểm độ đúng, nhóm dùng chế độ phát lại. Ba cấu hình cùng phát lại 389.396 bản ghi, cả ba lần consumer nhận đủ, không mất bản ghi nào. Trigger 5 giây cho độ "
                      "trễ trung bình 5,3 giây; trigger 30 giây thì 21 giây vì dữ liệu phải chờ cả chu kỳ. Đẩy producer lên tối đa được "
                      "14.941 bản ghi mỗi giây, Spark vẫn theo kịp với độ trễ 7 giây. Để chắc kết quả đúng, nhóm tính lại cảnh báo bằng "
                      "batch trên cùng dữ liệu: 100 phần trăm cảnh báo batch có trong stream, 99,65 phần trăm cảnh báo stream được batch xác "
@@ -823,8 +826,9 @@ def s_dashboard():
     sl = B.slide_moi("Dashboard: 8 màn, đọc thẳng kết quả Spark", "S", 40,
                      "Dashboard viết bằng Starlette và JavaScript thuần, đọc thẳng các bảng Parquet mà Spark xuất ra và file số đo. Có tám "
                      "màn: tổng quan, bản đồ CO, xu hướng, CO và điểm cháy, phân tích và học máy, gần thời gian thực, hệ thống Big Data và "
-                     "nhật ký. Bên trái là bản đồ lưới 0,1 độ, có Hoàng Sa và Trường Sa. Bên phải là màn gần thời gian thực chụp hôm 17/12 "
-                     "khi luồng đang phát lại: độ trễ, thông lượng, cảnh báo mới nhất và kết quả kiểm chéo. Màn này tự làm mới mỗi 10 giây.")
+                     "nhật ký. Bên trái là bản đồ lưới 0,1 độ, có Hoàng Sa và Trường Sa. Bên phải là màn gần thời gian thực ở chế độ dữ liệu "
+                     "thật: giờ chụp của lượt bay gần nhất, bản đồ cột CO lượt bay đó, ô vượt ngưỡng viền đỏ, điểm cháy 24 giờ, độ trễ và giờ "
+                     "dự kiến của lượt kế tiếp. Nút ở góc chuyển sang chế độ phát lại.")
     man = ["Tổng quan", "Bản đồ CO", "TP.HCM & xu hướng", "CO & điểm cháy", "Phân tích & ML", "Gần thời gian thực",
            "Hệ thống Big Data", "Nhật ký"]
     x = 0.8
@@ -834,8 +838,8 @@ def s_dashboard():
         chu(sl, x, 2.55, w, 0.5, m, 15, XANH_DAM, True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE)
         x += w + 0.15
     anh(sl, MC / "app-ban-do.png", 0.8, 3.3, 9.6, 6.25)
-    anh(sl, MC / "app-streaming.png", 10.7, 3.3, 8.5, 6.25)
-    chu_thich(sl, 0.8, 9.6, 18.4, "Ảnh chụp 17/12/2026, http://127.0.0.1:8765 (Starlette + Uvicorn + PyArrow, JavaScript, Canvas). 11 test API đạt.")
+    anh(sl, MC / "app-du-lieu-that.png", 10.7, 3.3, 8.5, 6.25)
+    chu_thich(sl, 0.8, 9.6, 18.4, "Ảnh chụp 17–18/12/2026, http://127.0.0.1:8765 (Starlette + Uvicorn + PyArrow, JavaScript, Canvas). 12 test API đạt.")
     return sl
 
 
@@ -859,36 +863,36 @@ def s_thay_doi():
     sl = B.slide_moi("Thay đổi so với đề xuất", "Đ", 45,
                      "Có sáu chỗ làm khác slide đề xuất, chỗ nào cũng có file quyết định ghi lý do và số đo. Giữ cột qa và lọc trong Spark "
                      "để đổi ngưỡng không phải tải lại. Cắt thêm biến ở nguồn nên giữ được cả 24 tháng file gốc ở vùng raw. Nén zstd thay "
-                     "snappy. Hai chỗ đề xuất ghi là dự kiến: streaming chạy phát lại thay vì file NRT thật, và điều phối bằng script thay "
-                     "Airflow để tiết kiệm RAM. Tiếp theo, bạn Trọng trình bày phần xử lý và kết quả phân tích.")
+                     "snappy. Hai chỗ đề xuất ghi là dự kiến: streaming có thêm chế độ phát lại bên cạnh dữ liệu gần thực thật, và điều phối "
+                     "bằng script thay Airflow để tiết kiệm RAM. Tiếp theo, bạn Trọng trình bày phần xử lý và kết quả phân tích.")
     hang = [["Đề xuất", "Đã làm", "Quyết định", "Vì sao"],
             ["Lọc qa > 0,5 lúc tiền xử lý", "Giữ cột qa, lọc bằng Spark", "QD-004", "đo được tỉ lệ dùng được; đổi ngưỡng không tải lại"],
             ["Harmony cắt khung VN", "Cắt khung + chỉ ~11 biến", "QD-006", "1,43 → 0,30 MB mỗi quỹ đạo"],
             ["Giữ vài tháng .nc ở raw", "Giữ cả 24 tháng (488 MB)", "GĐ03", "nhỏ nhờ cắt biến; chạy lại được từ thô"],
             ["Parquet (mặc định snappy)", "Parquet zstd, nhân bản 2", "QD-008", "92,1 MB, ghi 3,3 s, truy vấn nhanh nhất"],
-            ["Producer hỏi file NRT thật (dự kiến)", "Phát lại file đã tải", "QD-009", "NRT chỉ 2–3 file/ngày: không đủ để đo, demo"],
+            ["Producer hỏi file NRT thật (dự kiến)", "Có; thêm phát lại 03/2025", "QD-009, 011", "NRT 1–2 file/ngày: phát lại để đo, kiểm chéo"],
             ["Airflow điều phối (dự kiến)", "chay_tat_ca.sh một lệnh", "QD-010", "không tốn thêm RAM; 28,2 phút, tự kiểm số dòng"]]
     bang(sl, 0.8, 2.6, 18.4, [4.6, 4.2, 2.0, 7.6], hang, 17, 0.92,
          canh_cot=[PP_ALIGN.LEFT, PP_ALIGN.LEFT, PP_ALIGN.CENTER, PP_ALIGN.LEFT])
-    chu_thich(sl, 0.8, 9.2, 18.4, "Toàn văn các quyết định: docs/quyet-dinh/QD-001 … QD-010 (mỗi file: chọn gì, so với gì, vì sao, khi nào xem lại).")
+    chu_thich(sl, 0.8, 9.2, 18.4, "Toàn văn các quyết định: docs/quyet-dinh/QD-001 … QD-011 (mỗi file: chọn gì, so với gì, vì sao, khi nào xem lại).")
     return sl
 
 
 def s_han_che():
     sl = B.slide_moi("Hạn chế và hướng phát triển", "S", 45,
-                     "Về hạn chế: luồng mới chạy phát lại; cụm chạy trên một máy nên bốn DataNode chủ yếu minh hoạ cơ chế; thí nghiệm "
-                     "hiệu năng mới đo một lần mỗi cấu hình; học máy khiêm tốn; và mây che làm trung bình chỉ 44 phần trăm ô đất liền có "
-                     "dữ liệu mỗi ngày. Hướng phát triển gần nhất là nối file gần thực thật: nhóm đã kiểm hôm 16/12, vệ tinh chụp Việt Nam "
-                     "lúc 13 giờ 23 đến 13 giờ 28, file có trên máy chủ NASA sau 45 đến 65 phút. Tiếp theo là điểm cháy gần thực, điểm "
-                     "cháy vùng rộng hơn, cửa sổ theo thời gian quét và cụm nhiều máy thật.")
-    hc = ["Streaming mới chạy chế độ phát lại dữ liệu 03/2025",
+                     "Về hạn chế: ngưỡng P95 tính từ 2024–2025 nên tháng 12/2026 có khoảng 30 phần trăm ô vượt; cụm chạy trên một máy nên "
+                     "bốn DataNode chủ yếu minh hoạ cơ chế; thí nghiệm hiệu năng mới đo một lần mỗi cấu hình; học máy khiêm tốn; và mây che "
+                     "làm trung bình chỉ 44 phần trăm ô đất liền có dữ liệu mỗi ngày. Hướng phát triển gần nhất là ngưỡng cập nhật theo năm "
+                     "và đưa dữ liệu thật vào batch hằng ngày; tiếp theo là điểm cháy qua API, điểm cháy vùng rộng hơn, cửa sổ theo thời "
+                     "gian quét và cụm nhiều máy thật.")
+    hc = ["Ngưỡng P95 2024–2025: tháng 12/2026 ~30% ô đất liền vượt",
           "Cụm trên một máy: 4 DataNode minh hoạ nhân bản, chưa tăng tốc thật",
           "Thí nghiệm hiệu năng 1 lần mỗi cấu hình; chênh < 25% chưa kết luận",
           "Học máy khiêm tốn: GBT −1,3%; ngưỡng P95 phân biệt cháy yếu",
           "Gộp theo micro-batch có thể chia đôi quỹ đạo (6 cảnh báo thừa)",
           "Mây che: TB 44,1% ô đất liền có CO mỗi ngày"]
-    pt = ["Producer hỏi NASA CMR mỗi 10 phút, tải file NRT mới (đo 16/12: chụp 13:23–13:28, có trên máy chủ sau 45–65 phút)",
-          "Điểm cháy gần thực: file FIRMS 24 giờ hoặc API có khoá",
+    pt = ["Ngưỡng cập nhật theo năm; dữ liệu thật đã nhận đưa vào batch hằng ngày",
+          "Điểm cháy qua API FIRMS nhiều lần trong ngày (hiện: file 24 giờ)",
           "Điểm cháy vùng rộng (Lào, Campuchia), trễ 3–5 ngày, hướng gió",
           "Cửa sổ theo thời gian quét + watermark thay cho gộp theo batch",
           "Cụm nhiều máy thật; Airflow khi có batch chạy hằng ngày"]
@@ -913,13 +917,13 @@ def s_doi_chieu():
             ["Lưu trữ, xử lý phân tán", "2", "HDFS 4 DataNode, nhân bản 2, Parquet; Spark on YARN"],
             ["Mô hình xử lý", "2,5", "Spark SQL, tương quan, K-Means, GBT, P95, Structured Streaming"],
             ["Trực quan hoá", "2,5", "41 hình từ số đo, bản đồ có HS–TS, dashboard 8 màn"],
-            ["Trình bày báo cáo", "1", "Word, slide, demo; nhật ký 8 giai đoạn"],
+            ["Trình bày báo cáo", "1", "Word, slide, demo; nhật ký 9 giai đoạn"],
             ["Phân công nhóm", "1", "Bảng phân công; nhật ký ghi người làm"]]
     bang(sl, 0.8, 2.6, 11.6, [3.4, 0.9, 7.3], hang, 17, 0.98,
          canh_cot=[PP_ALIGN.LEFT, PP_ALIGN.CENTER, PP_ALIGN.LEFT])
     kl = [("check", "3 câu hỏi có câu trả lời bằng số"), ("flow", "Chạy lại cả pipeline một lệnh, 28,2 phút"),
-          ("bar", "6.479 số đo, mọi số tra được về metrics/so_do.jsonl"),
-          ("filetext", "10 quyết định ghi lý do, 8 nhật ký giai đoạn")]
+          ("bar", "6.509 số đo, mọi số tra được về metrics/so_do.jsonl"),
+          ("filetext", "11 quyết định ghi lý do, 9 nhật ký giai đoạn")]
     for i, (ic, t) in enumerate(kl):
         y = 2.6 + i * 1.78
         hop(sl, 12.8, y, 6.4, 1.6, NEN_THE)
@@ -932,14 +936,14 @@ def s_demo():
     sl = B.slide_moi("Demo chạy thật", "S", 20,
                      "Phần cuối là demo trên máy, em sẽ chạy theo năm bước trên slide. Nếu máy có sự cố, nhóm có ảnh chụp chạy thật hôm "
                      "17/12 làm dự phòng.")
-    chuoi_buoc(sl, [("server", "Bật cụm", "bat.sh: HDFS 4 DataNode + YARN (~1 phút); xem 9870, 8088"),
-                    ("send", "Bật luồng", "demo_stream.sh bat: Kafka, consumer, producer (~35 s)"),
-                    ("dashboard", "Dashboard", "127.0.0.1:8765 → Gần thời gian thực, tự làm mới 10 s"),
+    chuoi_buoc(sl, [("server", "Bật", "demo_stream.sh bat_that: cụm, Kafka, consumer, producer thật (~2,5 phút)"),
+                    ("send", "Trạng thái", "demo_stream.sh trang_thai: lượt bay thật, lượt kế tiếp"),
+                    ("dashboard", "Dashboard", "127.0.0.1:8765 → Gần thời gian thực → Dữ liệu thật"),
                     ("zap", "Spark UI", "8088/proxy/<application_id>/ → Structured Streaming"),
                     ("check", "Tắt", "demo_stream.sh tat; tat.sh (~25 s)")], 2.9, d=1.25, co_td=22, co_mt=17)
     ghi_chu_cam(sl, 0.8, 6.6, 18.4, 1.3, "Dự phòng: ",
                 "ảnh chụp chạy thật 17/12/2026 trong docs/hinh/minh-chung/ (HDFS, YARN, Spark UI, dashboard, CMD).", 18)
-    chu_thich(sl, 0.8, 8.1, 18.4, "Luồng demo phát lại dữ liệu 03/2025 với 1.000 bản ghi/s, trigger 10 s (QD-009).")
+    chu_thich(sl, 0.8, 8.1, 18.4, "Dữ liệu thật của NASA (QD-011). Dự phòng không cần mạng: demo_stream.sh bat, phát lại 03/2025 (QD-009).")
     return sl
 
 
@@ -958,35 +962,43 @@ THU_TU = [s_bia, s_noi_dung, s_bai_toan, s_phan_cong, s_du_lieu, s_thu_thap, s_c
 # ============================ KỊCH BẢN ============================
 
 DEMO = [
-    ("Trước buổi (Đăng, 10 phút trước giờ)", "—",
+    ("Trước buổi (Đăng, 15 phút trước giờ)", "—",
      "Đóng ứng dụng nặng. PowerShell: `wsl -d Ubuntu-22.04`, rồi `cd /mnt/f/HK1_Nam04/TH_BigData` và "
-     "`bash pipeline/infra/bat.sh` (~1 phút, thấy `DataNode sống: 4`, `NodeManager RUNNING`). Mở sẵn http://localhost:9870 và "
+     "`bash pipeline/infra/demo_stream.sh bat_that` (~2,5 phút: bật HDFS, YARN, Kafka, consumer, producer dữ liệu thật; nạp bù 3 ngày "
+     "chạy nền thêm 3–4 phút). Mở sẵn http://localhost:9870 và "
      "http://localhost:8088. Cửa sổ PowerShell khác: `powershell -ExecutionPolicy Bypass -File .\\app\\chay.ps1` "
      "(mở http://127.0.0.1:8765)."),
     ("1. HDFS", "45 s",
      "Mở http://localhost:9870 → tab Datanodes: 4 nút In service. Utilities → Browse the file system → `/co_vetinh/s5p_co`: "
      "729 thư mục `date=…`. Nói: dữ liệu lưu phân tán, bảng sạch nhân bản 2."),
-    ("2. Bật luồng", "40 s",
-     "Trong cửa sổ Ubuntu: `bash pipeline/infra/demo_stream.sh bat` (~35 s). Dòng cuối in link Spark UI dạng "
-     "`http://localhost:8088/proxy/application_…/`. Nói: Kafka, consumer Spark trên YARN, producer phát lại 03/2025 với 1.000 bản ghi/s."),
+    ("2. Luồng dữ liệu thật", "30 s",
+     "Ubuntu: `bash pipeline/infra/demo_stream.sh trang_thai`: chế độ `nrt`, lần hỏi NASA gần nhất, lượt bay thật gần nhất (giờ chụp, "
+     "số điểm ảnh, cảnh báo), lượt kế tiếp dự kiến. Nói: producer cứ 10 phút hỏi NASA, file mới thì tải và gửi Kafka."),
     ("3. YARN", "20 s",
      "Mở http://localhost:8088: ứng dụng `co_vetinh_stream_canh_bao` RUNNING."),
-    ("4. Dashboard, màn Gần thời gian thực", "90 s",
-     "http://127.0.0.1:8765 → Gần thời gian thực. Chờ 1 phút cho cảnh báo đầu tiên; bảng tự làm mới mỗi 10 s. Chỉ: độ trễ TB, "
-     "thông lượng, cảnh báo (tỉnh, giờ quét vệ tinh, cột CO / P95, mức vượt), khối kiểm chéo 100% / 99,65%. "
-     "Nói rõ: giờ quét là của tháng 03/2025 vì đang phát lại."),
-    ("5. Spark UI", "60 s",
-     "Mở link in ở bước 2 (không dùng localhost:4040) → tab Structured Streaming → truy vấn đang chạy: Input Rate ~1.000 bản ghi/s, "
-     "Process Rate, Batch Duration."),
+    ("4. Dashboard, Gần thời gian thực → Dữ liệu thật", "90 s",
+     "http://127.0.0.1:8765 → Gần thời gian thực, nút **Dữ liệu thật** ở góc phải. Chỉ: giờ chụp của lượt bay gần nhất (giờ VN), bản đồ "
+     "cột CO lượt bay đó, viền đỏ là ô đất liền vượt P95, chấm vàng là điểm cháy FIRMS 24 giờ; bảng cảnh báo; trễ NASA ~45 phút và trễ "
+     "xử lý ~40 giây; dòng \"Lượt kế tiếp (ước tính)\". Đổi ô \"Lượt bay\" sang ngày trước. Nói rõ: tháng 12 năm nay ~30% ô vượt "
+     "ngưỡng 2024–2025, bản gần thực khớp bản OFFL nên không phải lỗi nguồn."),
+    ("5. Spark UI", "45 s",
+     "Link in ở dòng cuối `bat_that` (không dùng localhost:4040) → tab Structured Streaming: các micro-batch khi lượt bay vào (vài chục "
+     "nghìn bản ghi một lúc), thời gian mỗi batch."),
     ("6. Kết quả batch trên dashboard", "60 s",
-     "Màn Bản đồ CO (kéo thanh thời gian, bật Điểm cháy FIRMS; chỉ Hoàng Sa, Trường Sa), màn Phân tích & ML (cụm, hồi quy, P95)."),
-    ("7. Trạng thái bằng lệnh", "20 s",
-     "Ubuntu: `bash pipeline/infra/demo_stream.sh trang_thai`: producer chạy, consumer chạy, số cảnh báo tăng."),
+     "Màn Bản đồ CO (kéo thanh thời gian, bật Điểm cháy FIRMS; chỉ Hoàng Sa, Trường Sa; nút \"Dữ liệu thật\" xem các ngày gần thực), "
+     "màn Phân tích & ML (cụm, hồi quy, P95)."),
+    ("7. Phát lại (nếu còn thời gian)", "60 s",
+     "Ubuntu: `bash pipeline/infra/demo_stream.sh bat` (~35 s, tự dừng chế độ thật). Dashboard chọn **Phát lại**: độ trễ ~10 s, "
+     "thông lượng, kiểm chéo 100% / 99,65%. Nói: giờ quét là của tháng 03/2025."),
     ("Sau buổi", "25 s", "`bash pipeline/infra/demo_stream.sh tat` rồi `bash pipeline/infra/tat.sh`; Ctrl+C cửa sổ app."),
 ]
 
 DU_PHONG = [
-    "Producer hoặc consumer chết (`trang_thai` báo `tắt`): `demo_stream.sh tat` rồi `bat` lại; xem `/tmp/co_vetinh_demo_*.log`.",
+    "Producer hoặc consumer chết (`trang_thai` báo `tắt`): `demo_stream.sh tat` rồi `bat_that` lại; xem `/tmp/co_vetinh_nrt_producer.log`, "
+    "`/tmp/co_vetinh_demo_consumer.log`.",
+    "Mất mạng hoặc NASA lỗi: dữ liệu thật đã nạp vẫn xem được trên dashboard; cần luồng chạy thì chuyển "
+    "`bash pipeline/infra/demo_stream.sh bat` (phát lại, không cần mạng).",
+    "Lượt bay của chính ngày demo có trên NASA khoảng 13:35–14:30; demo buổi sáng thì lượt mới nhất là của hôm trước, vẫn là dữ liệu thật.",
     "Dashboard báo \"Demo streaming đang tắt\" dù luồng chạy: đồng hồ WSL chạy nhanh hơn Windows vài chục giây; app đã cho phép lệch tới "
     "120 s (sửa 17/12). Nếu vẫn báo tắt, bấm Làm mới; cảnh báo vẫn hiện trong bảng.",
     "Máy chậm, thiếu RAM: đóng trình duyệt nhiều tab; khi luồng chạy WSL chỉ còn ~0,4 GB trống (đo 17/12).",
@@ -1000,11 +1012,14 @@ HOI_DAP = [
      "Là mức L2 của ESA/Copernicus: giá trị cột CO cho từng điểm ảnh, từng lần quét; mức dưới chỉ là phổ ánh sáng. Dữ liệu còn nguyên "
      "điểm thiếu, giá trị fill, cờ qa: trong 14.150.799 điểm ảnh trong khung chỉ 46,1% dùng được. Nhóm tự lọc, cắt khung, gộp lưới, ghép nguồn bằng Spark."),
     ("Sao gọi là gần thực mà không phải thời gian thực?",
-     "Vệ tinh bay qua Việt Nam mỗi ngày một lần, quanh 13:30. NASA phát file gần thực sau ~0,9 giờ (đo 16/12: chụp 13:23–13:28, có trên "
-     "máy chủ 14:10–14:30). Hệ thống chỉ thêm ~5 s (trigger 5 s)."),
+     "Vệ tinh bay qua Việt Nam mỗi ngày một lần, quanh 13:30. NASA phát file gần thực sau 43–51 phút (đo lượt 16/12 và 17/12). "
+     "Hệ thống chỉ thêm ~40 s từ lúc thấy file (tải ~30 s, Kafka, Spark), cộng tối đa 10 phút chờ lần hỏi kế tiếp."),
     ("Streaming đang chạy dữ liệu cũ à?",
-     "Đúng, phát lại tháng 03/2025 (QD-009): file gần thực thật chỉ 2–3 file/ngày, không đủ để đo thông lượng hay demo đúng giờ; phát lại "
-     "có đáp án batch để kiểm chéo (100% / 99,65%). Nối file thật chỉ đổi chỗ producer lấy file."),
+     "Không, chế độ chính là dữ liệu thật (QD-011): producer hỏi NASA CMR mỗi 10 phút, tải file Sentinel-5P NRTI mới, lúc bật nạp bù 3 ngày. "
+     "Chế độ phát lại 03/2025 (QD-009) giữ làm dự phòng và để đo thông lượng, kiểm chéo với batch (100% / 99,65%)."),
+    ("Sao tháng 12 nhiều ô vượt ngưỡng vậy (~30%)?",
+     "Ngưỡng P95 tính từ 2024–2025. Nhóm so cùng một quỹ đạo ngày 12/12 giữa bản gần thực và bản OFFL: khớp r = 0,999, lệch −0,09%, "
+     "số ô vượt 277 so với 265. Vậy cột CO tháng 12/2026 cao hơn hai năm trước, không phải lỗi nguồn. Hướng sửa: ngưỡng cập nhật theo năm."),
     ("qa_value là gì, sao chọn 0,5?",
      "Cờ chất lượng 0–1 của từng điểm ảnh (mây, điều kiện đo). Thực tế chỉ có 4 mức 0; 0,4; 0,7; 1,0. ESA khuyên dùng > 0,5; nâng lên 0,7 "
      "chỉ còn 7,9% dữ liệu (chỉ giữ mức 1,0), không đủ phủ."),

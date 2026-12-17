@@ -137,6 +137,11 @@ a.kpi:hover { border-color: var(--accent-strong); }
 #stream-body .card-head { flex-wrap: wrap; align-items: center; }
 #stream-body .card-head > div { margin-right: auto; }
 .stream-config { margin: -7px 0 15px; }
+.nrt-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -5px 0 15px; }
+.nrt-strip .button { margin-left: auto; }
+.badge.live-source { color: var(--gold); }
+.mark-key { display: inline-block; width: 11px; height: 11px; border: 2px solid #e0313b; border-radius: 2px; vertical-align: -1px; margin-right: 3px; }
+.page-head aside .segment { flex-wrap: nowrap; }
 .stage-id { font-variant-numeric: tabular-nums; color: var(--hint); }
 .stage-item .badge { font-size: .68rem; }
 .empty { min-height: 122px; border: 1px dashed var(--line); border-radius: 9px; background: var(--card-inset); display: grid; align-content: center; justify-items: center; text-align: center; gap: 6px; padding: 19px; color: var(--muted); font-size: .88rem; }
