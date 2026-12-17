@@ -375,7 +375,8 @@ class Sources:
             if not streaming and latest:
                 seen = datetime.fromisoformat(stamp) if stamp else None
                 is_demo = latest.get("phuong_an") == "demo"
-                fresh = seen and seen.tzinfo and 0 <= (datetime.now(timezone.utc) - seen).total_seconds() <= 45
+                # đồng hồ WSL (nơi ghi số đo) có thể chạy nhanh hơn Windows vài chục giây, nên cho phép lệch âm
+                fresh = seen and seen.tzinfo and -120 <= (datetime.now(timezone.utc) - seen).total_seconds() <= 45
                 streaming = {"status": "replay" if is_demo and fresh else "off", "updated_at": stamp,
                              "latency_seconds": latest.get("do_tre_tb_s"), "p95_seconds": latest.get("do_tre_p95_s"),
                              "batch": latest.get("batch"), "experiment": latest.get("phuong_an"),

@@ -50,3 +50,7 @@ Khi pipeline đang chạy demo phát lại, kiểm tra tự làm mới và chụ
 Kiểm thử dùng Node, httpx và Playwright đã cài trên máy demo. Script ưu tiên Chromium đã có trong bộ nhớ đệm của Playwright và dùng Microsoft Edge nếu không thấy Chromium. Ảnh ở docs/screenshots.
 
 Xem [tài liệu màn hình và nguồn dữ liệu](../docs/app.md).
+
+## Công cụ hỗ trợ
+
+Trong quá trình làm đồ án, nhóm có dùng Claude (Anthropic) để hỗ trợ viết code và tài liệu.
