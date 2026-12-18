@@ -308,21 +308,20 @@ def s_noi_dung():
                      "Bài trình bày đi theo phần việc của từng người, mỗi người nói một lượt. Em trình bày bài toán và dữ liệu. Đăng "
                      "trình bày kiến trúc, lưu trữ phân tán và cách chạy lại cả hệ thống. Trọng trình bày xử lý batch, kết quả phân tích "
                      "và học máy. Sang trình bày luồng gần thực, dashboard, tổng kết và demo. Cuối cùng là phần hỏi đáp.")
-    muc = [("1", "Bài toán và dữ liệu", "Khải", "satellite"),
-           ("2", "Kiến trúc, lưu trữ phân tán, tái lập", "Đăng", "server"),
-           ("3", "Xử lý batch, phân tích, học máy", "Trọng", "brain"),
-           ("4", "Streaming, dashboard, tổng kết", "Sang", "zap"),
-           ("5", "Demo chạy thật", "Sang", "monitor"),
-           ("6", "Hỏi và đáp", "cả nhóm", "target")]
-    for i, (so, td, ai, ic) in enumerate(muc):
+    muc = [("1", "Bài toán và dữ liệu", "satellite"),
+           ("2", "Kiến trúc, lưu trữ phân tán, tái lập", "server"),
+           ("3", "Xử lý batch, phân tích, học máy", "brain"),
+           ("4", "Streaming, dashboard, tổng kết", "zap"),
+           ("5", "Demo chạy thật", "monitor"),
+           ("6", "Hỏi và đáp", "target")]
+    for i, (so, td, ic) in enumerate(muc):
         cot, hang_ = i % 2, i // 2
         x, y = 0.8 + cot * 9.3, 2.75 + hang_ * 2.3
         hop(sl, x, y, 9.0, 2.0, NEN_THE)
         hop(sl, x, y, 1.5, 2.0, XANH_DAM, tron=6000)
         chu(sl, x, y, 1.5, 2.0, so, 54, "FFFFFF", True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE)
-        icon_tran(sl, ic, x + 1.85, y + 0.45, 0.6, XANH)
-        chu(sl, x + 2.7, y + 0.35, 6.1, 0.9, td, 24, XANH_DAM, True, anchor=MSO_ANCHOR.MIDDLE)
-        chu(sl, x + 2.7, y + 1.2, 6.1, 0.5, f"Trình bày: {ai}", 18, CHU_PHU)
+        icon_tran(sl, ic, x + 1.85, y + 0.7, 0.6, XANH)
+        chu(sl, x + 2.7, y, 6.1, 2.0, td, 24, XANH_DAM, True, anchor=MSO_ANCHOR.MIDDLE)
     return sl
 
 
@@ -394,19 +393,17 @@ def s_phan_cong():
                      "kiểm tra dữ liệu. Đăng phụ trách hạ tầng HDFS, YARN, Spark, lưu trữ và tích hợp chạy cả pipeline. Trọng phụ trách "
                      "Spark SQL, phân tích và học máy. Sang phụ trách Kafka, Structured Streaming và dashboard. Mỗi giai đoạn đều có nhật ký "
                      "ghi người làm, số đo và quyết định.")
-    hang = [["STT", "MSSV", "Họ tên", "Công việc đã làm", "Giai đoạn"],
+    hang = [["STT", "MSSV", "Họ tên", "Công việc đã làm", "Đóng góp"],
             ["1", "2001230365", "Hồ Sĩ Khải", "Thu thập Sentinel-5P qua NASA Harmony, FIRMS, Open-Meteo, ranh giới GADM; "
-                                              "thí nghiệm cắt dữ liệu; đếm đối chiếu 7.987.247 điểm ảnh", "02, 03"],
+                                              "thí nghiệm cắt dữ liệu; đếm đối chiếu 7.987.247 điểm ảnh", "25%"],
             ["2", "2001230990", "Tống Văn Trọng", "Spark SQL, bảng ô–ngày 3,3 triệu dòng; tương quan có trễ, K-Means, GBT, "
-                                                  "ngưỡng P95; khảo sát dữ liệu ban đầu", "00, 04, 05"],
+                                                  "ngưỡng P95; khảo sát dữ liệu ban đầu", "25%"],
             ["3", "2001230174", "Cao Hải Đăng", "Cụm HDFS 4 DataNode + YARN + Spark; lưu trữ Parquet, thí nghiệm định dạng, "
-                                                "phân vùng, nhân bản; chạy cả pipeline một lệnh", "01, 03, tích hợp"],
+                                                "phân vùng, nhân bản; chạy cả pipeline một lệnh", "25%"],
             ["4", "2001230757", "Huỳnh Quang Sang", "Kafka, Spark Structured Streaming, cảnh báo P95, kiểm chéo stream–batch; "
-                                                    "dashboard 8 màn, 11 test API", "06, 07"]]
+                                                    "dashboard 9 màn, 21 test API", "25%"]]
     bang(sl, 0.8, 2.6, 18.4, [0.7, 1.9, 2.9, 10.4, 2.1], hang, 18, 1.25,
          canh_cot=[PP_ALIGN.CENTER, PP_ALIGN.CENTER, PP_ALIGN.LEFT, PP_ALIGN.LEFT, PP_ALIGN.CENTER])
-    chu_thich(sl, 0.8, 9.15, 18.4, "Mỗi thành viên đóng góp 25%. Bảng chi tiết và việc giai đoạn cuối: báo cáo Word, "
-                                    "docs/bao-cao/PHAN_CONG.md. Mỗi nhật ký giai đoạn (docs/nhat-ky/) ghi người làm.")
     return sl
 
 
@@ -450,7 +447,7 @@ def s_thu_thap():
                     ("timer", "Chống kẹt", "kẹt > 240 s: huỷ, lấy lẻ"),
                     ("check", "Đếm lại", "đối chiếu số quỹ đạo, số điểm ảnh")], 2.65, d=1.0, co_td=19, co_mt=16)
     rx, ry, rw, rh = anh(sl, HINH / "02-cat-s5p-dung-luong.png", 0.8, 4.95, 10.6, 4.3, canh="tren")
-    chu_thich(sl, 0.8, ry + rh + 0.08, 10.6, "Thí nghiệm cat_s5p, 3 quỹ đạo 10–11/03/2024, trục log (nhật ký 02).")
+    chu_thich(sl, 0.8, ry + rh + 0.08, 10.6, "3 quỹ đạo 10–11/03/2024, trục log.")
     ds = [("A", "Cắt khung, giữ mọi biến", "1,43 MB · 33,7 s / quỹ đạo", NEN_THE, CHU),
           ("B", "Cắt khung + chỉ biến cần (chọn)", "0,30 MB · 22,3 s / quỹ đạo", XANH_DAM, "FFFFFF"),
           ("C", "Tải nguyên file toàn cầu", "226 MB · 8,1 s / quỹ đạo", NEN_THE, CHU)]
@@ -470,7 +467,7 @@ def s_chat_luong():
                      "qa lớn hơn 0,5. Cờ qa thực tế chỉ có bốn mức như hình: 0; 0,4; 0,7 và 1,0. Mức 0,7 chiếm gần ba phần tư, nên ngưỡng "
                      "0,5 giữ 81,6 phần trăm, còn nâng lên 0,7 thì chỉ còn 7,9 phần trăm, không đủ phủ. Nhóm giữ ngưỡng 0,5 như ESA khuyên.")
     anh(sl, HINH / "04-phan-bo-qa.png", 0.8, 2.6, 9.6, 5.4)
-    chu_thich(sl, 0.8, 8.05, 9.6, "Phân bố qa_value trên 7.987.247 điểm ảnh có giá trị CO (nhật ký 04).")
+    chu_thich(sl, 0.8, 8.05, 9.6, "Phân bố cờ chất lượng qa trên 7.987.247 điểm ảnh có giá trị CO.")
     pheu = [("14.150.799", "điểm ảnh trong khung VN, 2 năm", XANH_DAM),
             ("7.987.247", "có giá trị CO (56,4%)", XANH),
             ("6.518.835", "qa > 0,5: dùng được (46,1%)", XANH_LA)]
@@ -508,7 +505,7 @@ def s_5v():
         hop(sl, x + 0.25, 4.0, 2.95, 1.4, XANH_DAM)
         chu(sl, x + 0.25, 4.0, 2.95, 1.4, so, 30, "FFFFFF", True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE)
         chu(sl, x + 0.25, 5.65, 2.95, 3.2, mt, 19, gian=1.08)
-    chu_thich(sl, 0.8, 9.15, 18.4, "Nguồn số: nhật ký 00, 02, 06; ~115 GB/năm ≈ 226 MB/quỹ đạo × ~520 quỹ đạo qua VN mỗi năm (khảo sát 30/11/2026).")
+    chu_thich(sl, 0.8, 9.15, 18.4, "~115 GB/năm ≈ 226 MB/quỹ đạo × ~520 quỹ đạo qua VN mỗi năm (khảo sát 30/11/2026).")
     return sl
 
 
@@ -518,7 +515,7 @@ def s_kien_truc():
            "TextBox 6": "S5P OFFL", "TextBox 7": "NetCDF 2024–2025",
            "TextBox 14": "S5P NRTI thật", "TextBox 15": "NASA, hỏi mỗi 10 phút",
            "TextBox 19": "JSON thời tiết",
-           "TextBox 23": "chay_tat_ca.sh: chạy cả pipeline một lệnh, tự kiểm số dòng (QD-010)",
+           "TextBox 23": "Script chạy cả pipeline một lệnh, tự kiểm số dòng",
            "TextBox 29": "Harmony: khung VN + 11 biến",
            "TextBox 33": "Chuyển đổi", "TextBox 34": "Spark: NetCDF → Parquet",
            "TextBox 39": "Parquet zstd, nhân bản 2",
@@ -549,14 +546,14 @@ def s_ha_tang():
                      "nhóm giới hạn heap từng daemon, còn 2.590 MB, không phải sửa cấu hình Windows. Đặt sẵn jar Spark trên HDFS rút thời gian "
                      "nộp job từ 32,3 xuống 24,3 giây.")
     rx, ry, rw, rh = anh(sl, MC / "cmd-01-kiem-tra-cum.png", 0.8, 2.6, 10.6, 6.6, canh="tren")
-    chu_thich(sl, 0.8, ry + rh + 0.1, 10.6, "Cửa sổ CMD Windows, 17/12/2026: kiem_tra.sh in tiến trình Java, HDFS 4 DataNode sống, YARN RUNNING.")
+    chu_thich(sl, 0.8, ry + rh + 0.1, 10.6, "Cửa sổ CMD Windows, 17/12/2026: lệnh kiểm tra cụm in tiến trình Java, HDFS 4 DataNode sống, YARN RUNNING.")
     ds = [("server", "HDFS", "NameNode, SecondaryNameNode, 4 DataNode; thư mục /co_vetinh"),
           ("memory", "YARN", "NodeManager 4096 MB, 2 vcore; Spark 3.5.1 chạy trên YARN"),
           ("timer", "Nộp job nhanh hơn", "jar Spark đặt sẵn trên HDFS: SparkPi 32,3 → 24,3 s")]
     for i, (ic, td, mt) in enumerate(ds):
         the(sl, 11.8, 2.6 + i * 1.6, 7.4, 1.45, ic, td, mt, 16, co_td=19)
     o_so(sl, 11.8, 7.5, 7.4, 2.1, "986 → 2.590 MB",
-         "RAM WSL còn dùng được khi job YARN chạy, sau khi giới hạn heap từng daemon (QD-007)", co_so=30, thanh=XANH_LA,
+         "RAM WSL còn dùng được khi job YARN chạy, sau khi giới hạn heap từng daemon", co_so=30, thanh=XANH_LA,
          mau_so=XANH_LA)
     return sl
 
@@ -569,12 +566,12 @@ def s_luu_tru():
                      "zstd cho mọi bảng sạch.")
     ds = [("5,2 lần", "Parquet zstd nhỏ hơn CSV: 480,1 → 92,1 MB (4.055.479 dòng năm 2024)"),
           ("10,7 lần", "truy vấn 2 cột nhanh hơn CSV gzip: 5,91 → 0,55 s"),
-          ("3,3 s", "thời gian ghi Parquet zstd, nhanh nhất trong 7 cách (QD-008)")]
+          ("3,3 s", "thời gian ghi Parquet zstd, nhanh nhất trong 7 cách")]
     for i, (so, mt) in enumerate(ds):
         o_so(sl, 0.8 + i * 6.2, 2.6, 5.8, 1.75, so, mt, co_so=30)
     anh(sl, HINH / "03-dinh-dang-dung-luong.png", 0.8, 4.65, 8.6, 4.75)
     anh(sl, HINH / "03-dinh-dang-truy-van.png", 9.7, 4.65, 9.5, 4.75)
-    chu_thich(sl, 0.8, 9.5, 18.4, "Thí nghiệm dinh_dang, Spark trên YARN, mỗi truy vấn 3 lần sau 1 lần chạy nóng (nhật ký 03).")
+    chu_thich(sl, 0.8, 9.5, 18.4, "7 định dạng, Spark trên YARN, mỗi truy vấn 3 lần sau 1 lần chạy nóng.")
     return sl
 
 
@@ -620,13 +617,13 @@ def s_batch():
                     ("flame", "Ghép nguồn", "điểm cháy 3×3 ô, FRP; thời tiết 13:00 giờ VN"),
                     ("table", "o_ngay", "3.297.596 ô–ngày, 729 ngày")], 2.65, d=1.3, co_td=22, co_mt=18)
     ds = [("6.518.835 = 6.518.835", "tổng điểm ảnh trong o_ngay bằng số dòng sau lọc: không mất dữ liệu"),
-          ("4.523 ô / ngày", "trung bình, 1,98 điểm ảnh mỗi ô; ô 0,1° xác nhận lại trên đủ 2 năm (QD-005)"),
+          ("4.523 ô / ngày", "trung bình, 1,98 điểm ảnh mỗi ô; ô 0,1° xác nhận lại trên đủ 2 năm"),
           ("57–89 s", "thời gian job trên YARN; ghép thời tiết bằng khoá bằng nhau, không nội suy")]
     for i, (so, mt) in enumerate(ds):
         o_so(sl, 0.8 + i * 6.2, 5.95, 5.8, 2.2, so, mt, co_so=28, co_mt=18)
     chu(sl, 0.8, 8.55, 18.4, 0.9, [[("Spark SQL tổng hợp thêm: ", {"dam": True, "mau": XANH_DAM}),
-                                   ("CO theo vùng × tháng, độ phủ theo ngày, tỉ lệ qa theo tháng; ghi /co_vetinh/output và "
-                                    "phân vùng o_ngay theo tháng.", {})]], 18)
+                                   ("CO theo vùng × tháng, độ phủ theo ngày, tỉ lệ qa theo tháng; ghi kết quả lên HDFS, "
+                                    "bảng ô–ngày phân vùng theo tháng.", {})]], 18)
     return sl
 
 
@@ -644,7 +641,7 @@ def s_hieu_nang():
           ("~4.800 → 121", "file nhỏ khi tắt AQE (ước tính) so với số file thật khi bật")]
     for i, (so, mt) in enumerate(ds):
         o_so(sl, 0.8 + i * 6.2, 7.45, 5.8, 1.75, so, mt, co_so=26)
-    chu_thich(sl, 0.8, 9.35, 18.4, "Thí nghiệm shuffle_partitions, so_executor (nhật ký 04): 1 lần mỗi cấu hình; cùng cấu hình chênh ±20–30% giữa các lần.")
+    chu_thich(sl, 0.8, 9.35, 18.4, "Đo 1 lần mỗi cấu hình; cùng cấu hình chênh ±20–30% giữa các lần.")
     return sl
 
 
@@ -722,7 +719,7 @@ def s_tuong_quan():
     chu(sl, 12.85, 6.85, 6.15, 2.05, [[("Cách tính", {"dam": True, "mau": XANH_DAM})],
                                       "Độ lệch CO = CO ô–ngày trừ trung bình cùng ô cùng tháng; điểm cháy = log(1 + số điểm "
                                       "cháy 3×3 ô); Pearson bằng Spark corr, ô ≥ 50% đất liền VN."], 16, gian=1.08, sau=4)
-    chu_thich(sl, 0.8, 9.7, 11.4, "Thí nghiệm tuong_quan, lần chạy lại 11/12 (nhật ký 05).")
+    chu_thich(sl, 0.8, 9.7, 11.4, "Số liệu lần chạy lại 11/12/2026.")
     return sl
 
 
@@ -780,13 +777,13 @@ def s_du_bao():
                      "ngày mai ACC 0,65, skill score 0,25; sang ngày thứ hai ACC chỉ còn 0,50, dưới ngưỡng; từ ngày thứ năm mô hình thua cả khí hậu. "
                      "Nên hệ thống chỉ dự báo ngày mai. Dự báo chạy lại sau mỗi lượt bay thật.")
     anh(sl, HINH / "10-tam-du-bao.png", 0.8, 2.55, 10.0, 3.75)
-    chu_thich(sl, 0.8, 6.3, 10.0, "Test 2025, 443.412 ô–ngày; nền xanh = tầm đạt cả hai tiêu chí. Hình: docs/hinh/10-tam-du-bao.png.")
+    chu_thich(sl, 0.8, 6.3, 10.0, "Test 2025, 443.412 ô–ngày; nền xanh = tầm đạt cả hai tiêu chí.")
     o_so(sl, 0.8, 6.75, 3.2, 1.35, "ACC 0,65", "ngày mai (CI 0,61–0,69); +2 ngày 0,50", co_so=22, co_mt=13)
     o_so(sl, 4.2, 6.75, 3.2, 1.35, "SS 0,25", "so với mốc tốt nhất (CI 0,21–0,29)", co_so=22, co_mt=13)
     o_so(sl, 7.6, 6.75, 3.2, 1.35, "1,5–3,1%", "ô–ngày vượt P95 được dự báo trúng", co_so=22, co_mt=13, mau_so=CAM, thanh=CAM)
     anh(sl, MC / "app-du-bao.png", 11.2, 2.55, 8.0, 5.15)
     chu_thich(sl, 11.2, 7.75, 8.0, "Dashboard → Dự báo, khối \"Vì sao 1 ngày\" (chụp 18/12/2026).")
-    ghi_chu_cam(sl, 0.8, 8.3, 18.4, 1.3, "Chạy thật mốc 18/12 (QD-012): ", DU_BAO_THAT, 16)
+    ghi_chu_cam(sl, 0.8, 8.3, 18.4, 1.3, "Chạy thật mốc 18/12: ", DU_BAO_THAT, 16)
     return sl
 
 
@@ -811,9 +808,9 @@ def s_streaming():
           ("~30%", "ô đất liền vượt P95 tháng 12/2026; NRTI khớp OFFL r = 0,999")]
     for i, (so, mt) in enumerate(ds):
         o_so(sl, 0.8 + i * 6.2, 5.85, 5.8, 1.75, so, mt, co_so=26)
-    ghi_chu_cam(sl, 0.8, 7.95, 18.4, 1.65, "Hai chế độ (QD-011): ",
+    ghi_chu_cam(sl, 0.8, 7.95, 18.4, 1.65, "Hai chế độ: ",
                 "dữ liệu thật là chế độ chính; vệ tinh qua VN mỗi ngày một lượt (chụp khoảng 12:45–14:30), dashboard hiện lượt gần nhất "
-                "và giờ dự kiến lượt kế tiếp. Phát lại 03/2025 (QD-009) dùng để đo thông lượng và kiểm chéo với batch (slide sau).", 17)
+                "và giờ dự kiến lượt kế tiếp. Phát lại 03/2025 dùng để đo thông lượng và kiểm chéo với batch (slide sau).", 17)
     return sl
 
 
@@ -830,7 +827,7 @@ def s_so_do_stream():
             ["trigger 5 s, tối đa", "389.396", "14.941/s", "7,0 s", "15,5 s", "4,4 s"]]
     bang(sl, 0.8, 2.6, 10.6, [2.9, 1.7, 1.6, 1.3, 1.4, 1.7], hang, 17, 0.65,
          canh_cot=[PP_ALIGN.LEFT] + [PP_ALIGN.CENTER] * 5)
-    chu(sl, 0.8, 5.3, 10.6, 0.4, "Phát lại 03/2025, mỗi cấu hình 1 lần (nhật ký 06, thí nghiệm trước khi áp mặt nạ đất liền).", 14, CHU_PHU)
+    chu(sl, 0.8, 5.3, 10.6, 0.4, "Phát lại 03/2025, mỗi cấu hình 1 lần (đo trước khi áp mặt nạ đất liền).", 14, CHU_PHU)
     anh(sl, HINH / "06-do-tre.png", 11.8, 2.6, 7.4, 4.3)
     ds = [("100%", "cảnh báo batch có trong stream (1.709 / 1.709)", XANH_LA),
           ("99,65%", "cảnh báo stream được batch xác nhận (1.709 / 1.715)", XANH_LA),
@@ -859,7 +856,7 @@ def s_dashboard():
         x += w + 0.15
     anh(sl, MC / "app-ban-do.png", 0.8, 3.3, 9.6, 6.25)
     anh(sl, MC / "app-du-lieu-that.png", 10.7, 3.3, 8.5, 6.25)
-    chu_thich(sl, 0.8, 9.6, 18.4, "Ảnh chụp 17–18/12/2026, http://127.0.0.1:8765 (Starlette + Uvicorn + PyArrow, JavaScript, Canvas). 15 test API đạt.")
+    chu_thich(sl, 0.8, 9.6, 18.4, "Ảnh chụp 17–18/12/2026, http://127.0.0.1:8765 (Starlette + Uvicorn + PyArrow, JavaScript, Canvas). 21 test API đạt.")
     return sl
 
 
@@ -870,7 +867,7 @@ def s_chay_lai():
                      "phút, cả tám bảng khớp tuyệt đối. Ảnh bên trái chụp hôm 17/12: bước kiểm tra đếm 27,8 triệu dòng, chữ KHOP ở mọi bảng. "
                      "Bước lâu nhất là phân tích học máy, 10 phút; nhân bản đứng thứ hai vì HDFS chép bù hơn 750 file nhỏ.")
     rx, ry, rw, rh = anh(sl, MC / "cmd-04-kiem-so-dong.png", 0.8, 2.6, 10.4, 3.6, canh="tren")
-    chu_thich(sl, 0.8, ry + rh + 0.08, 10.4, "CMD 17/12/2026: chay_tat_ca.sh --bo-qua-tai --giai-doan kt, 8/8 bảng KHOP.")
+    chu_thich(sl, 0.8, ry + rh + 0.08, 10.4, "Chạy lại toàn bộ 17/12/2026: 8/8 bảng khớp số dòng.")
     ds = [("28,2 phút", "chạy lại đủ bộ từ dữ liệu thô (11/12)"), ("8 / 8", "bảng khớp số dòng tuyệt đối"),
           ("27.839.319", "dòng được đếm lại")]
     for i, (so, mt) in enumerate(ds):
@@ -885,16 +882,16 @@ def s_thay_doi():
                      "để đổi ngưỡng không phải tải lại. Cắt thêm biến ở nguồn nên giữ được cả 24 tháng file gốc ở vùng raw. Nén zstd thay "
                      "snappy. Hai chỗ đề xuất ghi là dự kiến: streaming có thêm chế độ phát lại bên cạnh dữ liệu gần thực thật, và điều phối "
                      "bằng script thay Airflow để tiết kiệm RAM. Tiếp theo, bạn Trọng trình bày phần xử lý và kết quả phân tích.")
-    hang = [["Đề xuất", "Đã làm", "Quyết định", "Vì sao"],
-            ["Lọc qa > 0,5 lúc tiền xử lý", "Giữ cột qa, lọc bằng Spark", "QD-004", "đo được tỉ lệ dùng được; đổi ngưỡng không tải lại"],
-            ["Harmony cắt khung VN", "Cắt khung + chỉ ~11 biến", "QD-006", "1,43 → 0,30 MB mỗi quỹ đạo"],
-            ["Giữ vài tháng .nc ở raw", "Giữ cả 24 tháng (488 MB)", "GĐ03", "nhỏ nhờ cắt biến; chạy lại được từ thô"],
-            ["Parquet (mặc định snappy)", "Parquet zstd, nhân bản 2", "QD-008", "92,1 MB, ghi 3,3 s, truy vấn nhanh nhất"],
-            ["Producer hỏi file NRT thật (dự kiến)", "Có; thêm phát lại 03/2025", "QD-009, 011", "NRT 1–2 file/ngày: phát lại để đo, kiểm chéo"],
-            ["Airflow điều phối (dự kiến)", "chay_tat_ca.sh một lệnh", "QD-010", "không tốn thêm RAM; 28,2 phút, tự kiểm số dòng"]]
-    bang(sl, 0.8, 2.6, 18.4, [4.6, 4.2, 2.0, 7.6], hang, 17, 0.92,
-         canh_cot=[PP_ALIGN.LEFT, PP_ALIGN.LEFT, PP_ALIGN.CENTER, PP_ALIGN.LEFT])
-    chu_thich(sl, 0.8, 9.2, 18.4, "Toàn văn các quyết định: docs/quyet-dinh/QD-001 … QD-011 (mỗi file: chọn gì, so với gì, vì sao, khi nào xem lại).")
+    hang = [["Đề xuất", "Đã làm", "Vì sao"],
+            ["Lọc qa > 0,5 lúc tiền xử lý", "Giữ cột qa, lọc bằng Spark", "đo được tỉ lệ dùng được; đổi ngưỡng không tải lại"],
+            ["Harmony cắt khung VN", "Cắt khung + chỉ ~11 biến", "1,43 → 0,30 MB mỗi quỹ đạo"],
+            ["Giữ vài tháng .nc ở raw", "Giữ cả 24 tháng (488 MB)", "nhỏ nhờ cắt biến; chạy lại được từ thô"],
+            ["Parquet (mặc định snappy)", "Parquet zstd, nhân bản 2", "92,1 MB, ghi 3,3 s, truy vấn nhanh nhất"],
+            ["Producer hỏi file NRT thật (dự kiến)", "Có; thêm phát lại 03/2025", "NRT 1–2 file/ngày: phát lại để đo, kiểm chéo"],
+            ["Airflow điều phối (dự kiến)", "Script chạy cả pipeline một lệnh", "không tốn thêm RAM; 28,2 phút, tự kiểm số dòng"]]
+    bang(sl, 0.8, 2.6, 18.4, [4.8, 4.8, 8.8], hang, 17, 0.92,
+         canh_cot=[PP_ALIGN.LEFT, PP_ALIGN.LEFT, PP_ALIGN.LEFT])
+    chu_thich(sl, 0.8, 9.2, 18.4, "Mỗi thay đổi đều được ghi lại: chọn gì, so với phương án nào, vì sao, khi nào cần xem lại.")
     return sl
 
 
@@ -937,13 +934,13 @@ def s_doi_chieu():
             ["Lưu trữ, xử lý phân tán", "2", "HDFS 4 DataNode, nhân bản 2, Parquet; Spark on YARN"],
             ["Mô hình xử lý", "2,5", "Spark SQL, tương quan, K-Means, GBT, P95, Streaming, dự báo ngày mai"],
             ["Trực quan hoá", "2,5", "43 hình từ số đo, bản đồ có HS–TS, dashboard 9 màn"],
-            ["Trình bày báo cáo", "1", "Word, slide, demo; nhật ký 10 giai đoạn"],
-            ["Phân công nhóm", "1", "Bảng phân công; nhật ký ghi người làm"]]
+            ["Trình bày báo cáo", "1", "Word, slide, demo; ghi chép từng giai đoạn"],
+            ["Phân công nhóm", "1", "Bảng phân công; mỗi giai đoạn ghi người làm"]]
     bang(sl, 0.8, 2.6, 11.6, [3.4, 0.9, 7.3], hang, 17, 0.98,
          canh_cot=[PP_ALIGN.LEFT, PP_ALIGN.CENTER, PP_ALIGN.LEFT])
     kl = [("check", "3 câu hỏi có câu trả lời bằng số"), ("flow", "Chạy lại cả pipeline một lệnh, 28,2 phút"),
-          ("bar", "6.870 số đo, mọi số tra được về metrics/so_do.jsonl"),
-          ("filetext", "12 quyết định ghi lý do, 10 nhật ký giai đoạn")]
+          ("bar", "6.870 số đo, mọi số tra được về file số đo gốc"),
+          ("filetext", "Mỗi quyết định, mỗi giai đoạn đều ghi lý do")]
     for i, (ic, t) in enumerate(kl):
         y = 2.6 + i * 1.78
         hop(sl, 12.8, y, 6.4, 1.6, NEN_THE)
@@ -956,14 +953,23 @@ def s_demo():
     sl = B.slide_moi("Demo chạy thật", "S", 20,
                      "Phần cuối là demo trên máy, em sẽ chạy theo năm bước trên slide. Nếu máy có sự cố, nhóm có ảnh chụp chạy thật hôm "
                      "17/12 làm dự phòng.")
-    chuoi_buoc(sl, [("server", "Bật", "demo_stream.sh bat_that: cụm, Kafka, consumer, producer thật (~2,5 phút)"),
-                    ("send", "Trạng thái", "demo_stream.sh trang_thai: lượt bay thật, lượt kế tiếp"),
-                    ("dashboard", "Dashboard", "127.0.0.1:8765 → Gần thời gian thực → Dữ liệu thật; Dự báo"),
-                    ("zap", "Spark UI", "8088/proxy/<application_id>/ → Structured Streaming"),
-                    ("check", "Tắt", "demo_stream.sh tat; tat.sh (~25 s)")], 2.9, d=1.25, co_td=22, co_mt=17)
+    chuoi_buoc(sl, [("server", "Bật", "Bật cụm và luồng dữ liệu thật: Kafka, consumer, producer (~2,5 phút)"),
+                    ("send", "Trạng thái", "Xem lượt bay thật gần nhất và lượt kế tiếp"),
+                    ("dashboard", "Dashboard", "Màn Gần thời gian thực → Dữ liệu thật; màn Dự báo"),
+                    ("zap", "Spark UI", "Các micro-batch của Structured Streaming"),
+                    ("check", "Tắt", "Tắt luồng và cụm (~25 s)")], 2.9, d=1.25, co_td=22, co_mt=17)
     ghi_chu_cam(sl, 0.8, 6.6, 18.4, 1.3, "Dự phòng: ",
-                "ảnh chụp chạy thật 17/12/2026 trong docs/hinh/minh-chung/ (HDFS, YARN, Spark UI, dashboard, CMD).", 18)
-    chu_thich(sl, 0.8, 8.1, 18.4, "Dữ liệu thật của NASA (QD-011). Dự phòng không cần mạng: demo_stream.sh bat, phát lại 03/2025 (QD-009).")
+                "ảnh chụp chạy thật 17/12/2026 (HDFS, YARN, Spark UI, dashboard, CMD).", 18)
+    chu_thich(sl, 0.8, 8.1, 18.4, "Chạy trên dữ liệu thật của NASA. Dự phòng không cần mạng: phát lại dữ liệu tháng 03/2025.")
+    # lệnh chỉ để người demo xem trong notes, không hiện trên mặt slide
+    nt = sl.notes_slide.notes_text_frame
+    nt.text = nt.text + ("\n\nLệnh (Ubuntu, trong /mnt/f/HK1_Nam04/TH_BigData):\n"
+                         "1. Bật: bash pipeline/infra/demo_stream.sh bat_that\n"
+                         "2. Trạng thái: bash pipeline/infra/demo_stream.sh trang_thai\n"
+                         "3. Dashboard: http://127.0.0.1:8765 → Gần thời gian thực → Dữ liệu thật; Dự báo\n"
+                         "4. Spark UI: http://localhost:8088/proxy/<application_id>/ → Structured Streaming\n"
+                         "5. Tắt: bash pipeline/infra/demo_stream.sh tat; bash pipeline/infra/tat.sh\n"
+                         "Ảnh dự phòng: docs/hinh/minh-chung/. Không có mạng: bash pipeline/infra/demo_stream.sh bat (phát lại 03/2025).")
     return sl
 
 
