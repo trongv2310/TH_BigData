@@ -1,6 +1,6 @@
 # Kịch bản thuyết trình và demo
 
-File này do `pipeline/tools/tao_slide_bao_cao.py` sinh ra cùng lúc với slide `docs/bao-cao/Nhom4_Slide_BaoCao_BigData_CO.pptx`. Lời nói dưới đây cũng nằm trong phần ghi chú (Notes) của từng slide.
+File này do `pipeline/tools/tao_slide_bao_cao.py` sinh ra cùng lúc với slide `docs/bao-cao/Nhom7_Slide_BaoCao_BigData_CO.pptx`. Lời nói dưới đây cũng nằm trong phần ghi chú (Notes) của từng slide.
 Sửa lời thì sửa trong script rồi chạy lại.
 
 Giả định thời lượng: khoảng 20 phút nói + 6 phút demo (QD môn không ghi thời lượng; hỏi lại giảng viên nếu khác).
@@ -51,7 +51,7 @@ Giả định thời lượng: khoảng 20 phút nói + 6 phút demo (QD môn kh
 
 **Slide 1 · Bìa** · Hồ Sĩ Khải · ~30 s
 
-Em xin chào thầy và các bạn. Em là Hồ Sĩ Khải, đại diện nhóm 4 lớp 14DHTH05 báo cáo đồ án môn Thực hành Big Data: hệ thống Big Data giám sát khí CO và điểm cháy trên Việt Nam theo thời gian gần thực từ dữ liệu vệ tinh. Nhóm gồm Hồ Sĩ Khải, Tống Văn Trọng, Cao Hải Đăng và Huỳnh Quang Sang. Mỗi bạn trình bày liền một lượt phần mình đã làm, cuối buổi là demo chạy thật.
+Em xin chào thầy và các bạn. Em là Hồ Sĩ Khải, đại diện nhóm 7 lớp 14DHTH05 báo cáo đồ án môn Thực hành Big Data: hệ thống Big Data giám sát khí CO và điểm cháy trên Việt Nam theo thời gian gần thực từ dữ liệu vệ tinh. Nhóm gồm Hồ Sĩ Khải, Tống Văn Trọng, Cao Hải Đăng và Huỳnh Quang Sang. Mỗi bạn trình bày liền một lượt phần mình đã làm, cuối buổi là demo chạy thật.
 
 **Slide 2 · Nội dung trình bày** · Hồ Sĩ Khải · ~25 s
 

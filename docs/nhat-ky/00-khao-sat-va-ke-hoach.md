@@ -1,6 +1,6 @@
 # 00 · Khảo sát lại, kiểm kê và lập kế hoạch
 
-Người làm: Nhóm 4 · Bắt đầu: 2026-12-10 · Xong: 2026-12-10 · Kế hoạch: `docs/KE_HOACH.md`
+Người làm: Nhóm 7 · Bắt đầu: 2026-12-10 · Xong: 2026-12-10 · Kế hoạch: `docs/KE_HOACH.md`
 
 Lượt này chỉ đọc, đo và viết kế hoạch. Không cài phần mềm, không chạy pipeline thật, không sửa dữ liệu gốc hay slide.
 

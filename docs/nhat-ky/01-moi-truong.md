@@ -1,6 +1,6 @@
 # 01 · Dựng môi trường HDFS, YARN, Spark
 
-Người làm: Nhóm 4 (phần việc của Đăng theo slide 5) · Bắt đầu: 2026-12-10 · Xong: 2026-12-10 · Kế hoạch: `docs/KE_HOACH.md` mục 4
+Người làm: Nhóm 7 (phần việc của Đăng theo slide 5) · Bắt đầu: 2026-12-10 · Xong: 2026-12-10 · Kế hoạch: `docs/KE_HOACH.md` mục 4
 
 ## (a) Trước khi làm
 

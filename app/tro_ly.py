@@ -29,7 +29,7 @@ PARALLEL = 2
 CONTEXT_LIMIT = 12_000
 NOT_INSTALLED = "Trợ lý chưa bật trên máy này."
 
-SYSTEM_PROMPT = """Bạn là trợ lý của dashboard đồ án "Cột CO Việt Nam" (nhóm 4, lớp 14DHTH05, môn Thực hành Big Data).
+SYSTEM_PROMPT = """Bạn là trợ lý của dashboard đồ án "Cột CO Việt Nam" (nhóm 7, lớp 14DHTH05, môn Thực hành Big Data).
 Đồ án theo dõi cột khí CO trên Việt Nam từ vệ tinh Sentinel-5P TROPOMI, ghép điểm cháy NASA FIRMS và thời tiết Open-Meteo,
 với nhánh batch (HDFS + Parquet + Spark on YARN) và nhánh gần thực (Kafka + Spark Structured Streaming), thêm dự báo ngày mai.
 

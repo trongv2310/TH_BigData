@@ -1,6 +1,6 @@
 # 10 · Dự báo cột CO: chọn tầm theo tiêu chí, dự báo ngày mai
 
-Người làm: Nhóm 4 · Bắt đầu: 2026-12-18 · Xong: 2026-12-18 · Kế hoạch: `docs/KE_HOACH.md` mục 8 (mở rộng phần học máy) · Quyết định: QD-012
+Người làm: Nhóm 7 · Bắt đầu: 2026-12-18 · Xong: 2026-12-18 · Kế hoạch: `docs/KE_HOACH.md` mục 8 (mở rộng phần học máy) · Quyết định: QD-012
 
 ## (a) Trước khi làm
 

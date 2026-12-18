@@ -1,6 +1,6 @@
 # 04 · Xử lý batch bằng Spark: lọc, gộp lưới, ghép nguồn
 
-Người làm: Nhóm 4 (phần việc của Trọng theo slide 5) · Bắt đầu: 2026-12-10 · Xong: 2026-12-11 · Kế hoạch: `docs/KE_HOACH.md` mục 7
+Người làm: Nhóm 7 (phần việc của Trọng theo slide 5) · Bắt đầu: 2026-12-10 · Xong: 2026-12-11 · Kế hoạch: `docs/KE_HOACH.md` mục 7
 
 ## (a) Trước khi làm
 

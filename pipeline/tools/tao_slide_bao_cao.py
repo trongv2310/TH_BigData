@@ -1,7 +1,7 @@
 """
 GĐ08: dựng slide báo cáo cuối kỳ trên đúng mẫu slide đề xuất, kèm lời thuyết trình (notes) và file kịch bản.
 
-    python pipeline/tools/tao_slide_bao_cao.py            # ra docs/bao-cao/Nhom4_Slide_BaoCao_BigData_CO.pptx + KICH_BAN_THUYET_TRINH.md
+    python pipeline/tools/tao_slide_bao_cao.py            # ra docs/bao-cao/Nhom7_Slide_BaoCao_BigData_CO.pptx + KICH_BAN_THUYET_TRINH.md
     python pipeline/tools/tao_slide_bao_cao.py --pdf      # thêm bản PDF (PowerPoint qua COM)
     python pipeline/tools/tao_slide_bao_cao.py --png DIR  # thêm ảnh PNG từng slide để soát
 
@@ -28,7 +28,7 @@ from pptx.util import Emu, Inches, Pt
 
 GOC = Path(__file__).resolve().parents[2]
 MAU = GOC / "SlideDeXuat" / "Slide_DeXuat_DoAn_BigData_CO_VeTinh.pptx"
-RA = GOC / "docs" / "bao-cao" / "Nhom4_Slide_BaoCao_BigData_CO.pptx"
+RA = GOC / "docs" / "bao-cao" / "Nhom7_Slide_BaoCao_BigData_CO.pptx"
 KICH_BAN = GOC / "docs" / "bao-cao" / "KICH_BAN_THUYET_TRINH.md"
 HINH = GOC / "docs" / "hinh"
 MC = HINH / "minh-chung"
@@ -298,7 +298,7 @@ def s_bia():
     dat_chu(shape_ten(sl, "TextBox 4"), "Sentinel-5P TROPOMI · NASA FIRMS · Open-Meteo · HDFS, Spark on YARN, Kafka, "
                                         "Spark Structured Streaming")
     B.dang_ky(sl, "Bìa", "K", 30,
-              "Em xin chào thầy và các bạn. Em là Hồ Sĩ Khải, đại diện nhóm 4 lớp 14DHTH05 báo cáo đồ án môn Thực hành Big Data: hệ thống Big Data "
+              "Em xin chào thầy và các bạn. Em là Hồ Sĩ Khải, đại diện nhóm 7 lớp 14DHTH05 báo cáo đồ án môn Thực hành Big Data: hệ thống Big Data "
               "giám sát khí CO và điểm cháy trên Việt Nam theo thời gian gần thực từ dữ liệu vệ tinh. Nhóm gồm Hồ Sĩ Khải, "
               "Tống Văn Trọng, Cao Hải Đăng và Huỳnh Quang Sang. Mỗi bạn trình bày liền một lượt phần mình đã làm, cuối buổi là demo chạy thật.")
 
@@ -1110,7 +1110,7 @@ def viet_kich_ban():
     tong = {}
     dong = ["# Kịch bản thuyết trình và demo", "",
             "File này do `pipeline/tools/tao_slide_bao_cao.py` sinh ra cùng lúc với slide "
-            "`docs/bao-cao/Nhom4_Slide_BaoCao_BigData_CO.pptx`. Lời nói dưới đây cũng nằm trong phần ghi chú (Notes) của từng slide.",
+            "`docs/bao-cao/Nhom7_Slide_BaoCao_BigData_CO.pptx`. Lời nói dưới đây cũng nằm trong phần ghi chú (Notes) của từng slide.",
             "Sửa lời thì sửa trong script rồi chạy lại.", "",
             "Giả định thời lượng: khoảng 20 phút nói + 6 phút demo (QD môn không ghi thời lượng; hỏi lại giảng viên nếu khác).", "",
             "## 1. Lịch nói", "", "| Slide | Tiêu đề | Người nói | Giây |", "|---|---|---|---|"]

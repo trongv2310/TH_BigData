@@ -89,8 +89,8 @@ Nộp code, tài liệu và số đo; **không** nộp dữ liệu tải về (`
 PowerShell, tại thư mục đồ án:
 
 ```powershell
-$ra = "$env:USERPROFILE\Desktop\Nhom4_14DHTH05_SourceCode.zip"
-$tam = Join-Path $env:TEMP "nhom4_nop"; Remove-Item $tam -Recurse -Force -ErrorAction SilentlyContinue
+$ra = "$env:USERPROFILE\Desktop\Nhom7_14DHTH05_SourceCode.zip"
+$tam = Join-Path $env:TEMP "nhom7_nop"; Remove-Item $tam -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $tam | Out-Null
 robocopy pipeline "$tam\pipeline" /E /XD .git __pycache__ /NFL /NDL /NJH /NJS | Out-Null
 robocopy app "$tam\app" /E /XD __pycache__ /NFL /NDL /NJH /NJS | Out-Null
@@ -102,8 +102,8 @@ Compress-Archive -Path "$tam\*" -DestinationPath $ra -Force
 "{0:N1} MB -> $ra" -f ((Get-Item $ra).Length / 1MB)
 ```
 
-Trước khi nộp, mở file zip kiểm tra: không có file nào tên chứa `token`, `key`, `.env`. Nộp kèm: `docs/bao-cao/Nhom4_BaoCao_DoAn_BigData_CO.docx` (+ PDF),
-`docs/bao-cao/Nhom4_Slide_BaoCao_BigData_CO.pptx` (+ PDF).
+Trước khi nộp, mở file zip kiểm tra: không có file nào tên chứa `token`, `key`, `.env`. Nộp kèm: `docs/bao-cao/Nhom7_BaoCao_DoAn_BigData_CO.docx` (+ PDF),
+`docs/bao-cao/Nhom7_Slide_BaoCao_BigData_CO.pptx` (+ PDF).
 
 ## 7. Dựng lại báo cáo và slide
 

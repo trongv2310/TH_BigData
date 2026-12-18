@@ -1,4 +1,4 @@
-# Phân công nhóm 4
+# Phân công nhóm 7
 
 Lớp 14DHTH05 · Giảng viên: Trương Trung Tín · Đề tài: Xây dựng hệ thống Big Data giám sát khí CO và điểm cháy trên lãnh thổ Việt Nam
 theo thời gian gần thực từ dữ liệu vệ tinh.
@@ -35,7 +35,7 @@ Tập dượt chung: tối thứ 6 18/12 (buổi bảo vệ sáng hoặc chiều
 
 | Tệp | Vị trí | Người chịu trách nhiệm |
 |---|---|---|
-| Báo cáo Word (+ PDF) | `docs/bao-cao/Nhom4_BaoCao_DoAn_BigData_CO.docx` | Trọng |
-| Slide PPT (+ PDF) | `docs/bao-cao/Nhom4_Slide_BaoCao_BigData_CO.pptx` | Trọng |
+| Báo cáo Word (+ PDF) | `docs/bao-cao/Nhom7_BaoCao_DoAn_BigData_CO.docx` | Trọng |
+| Slide PPT (+ PDF) | `docs/bao-cao/Nhom7_Slide_BaoCao_BigData_CO.pptx` | Trọng |
 | Source code (zip) | cách đóng gói ở `docs/bao-cao/HUONG_DAN_CHAY.md` mục 6 | Đăng |
 | Demo | `docs/bao-cao/KICH_BAN_THUYET_TRINH.md` phần demo | Sang |

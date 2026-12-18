@@ -1,6 +1,6 @@
 # 06 · Streaming gần thực và cảnh báo
 
-Người làm: Nhóm 4 (phần việc của Sang theo slide 5) · Bắt đầu: 2026-12-11 · Xong: 2026-12-11 · Kế hoạch: `docs/KE_HOACH.md` mục 9
+Người làm: Nhóm 7 (phần việc của Sang theo slide 5) · Bắt đầu: 2026-12-11 · Xong: 2026-12-11 · Kế hoạch: `docs/KE_HOACH.md` mục 9
 
 ## (a) Trước khi làm
 

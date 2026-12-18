@@ -1,6 +1,6 @@
 # 05 · Phân tích và học máy
 
-Người làm: Nhóm 4 (phần việc của Trọng theo slide 5) · Bắt đầu: 2026-12-11 · Xong: 2026-12-11 · Kế hoạch: `docs/KE_HOACH.md` mục 8
+Người làm: Nhóm 7 (phần việc của Trọng theo slide 5) · Bắt đầu: 2026-12-11 · Xong: 2026-12-11 · Kế hoạch: `docs/KE_HOACH.md` mục 8
 
 ## (a) Trước khi làm
 

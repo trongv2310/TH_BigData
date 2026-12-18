@@ -1,6 +1,6 @@
 # Theo dõi cột CO trên Việt Nam từ vệ tinh
 
-Đồ án môn Thực hành Big Data của nhóm 4 tích hợp số đo cột CO từ Sentinel‑5P TROPOMI với điểm cháy NASA FIRMS và thời tiết Open‑Meteo. Cột CO có đơn vị mol/m² và biểu thị lượng CO trong cả cột khí quyển.
+Đồ án môn Thực hành Big Data của Nhóm 7 tích hợp số đo cột CO từ Sentinel‑5P TROPOMI với điểm cháy NASA FIRMS và thời tiết Open‑Meteo. Cột CO có đơn vị mol/m² và biểu thị lượng CO trong cả cột khí quyển.
 
 - **Batch** — HDFS, Parquet và Spark trên YARN dùng để lưu trữ dữ liệu, tổng hợp theo ô và ngày, rồi phân tích cùng các nguồn điểm cháy và thời tiết.
 - **Gần thực** — Kafka và Spark Structured Streaming phát lại dữ liệu vệ tinh để minh hoạ luồng xử lý và cảnh báo khi cột CO vượt ngưỡng.

@@ -1,7 +1,7 @@
 # Cập nhật slide: dự báo ngày mai, có căn cứ chọn tầm (18/12 tối)
 
 Tối 18/12 tầm dự báo được chọn lại bằng tiêu chí đặt trước (QD-012, nhật ký 10 mục a2): kết quả **chỉ dự báo ngày mai**.
-Script `pipeline/tools/tao_slide_bao_cao.py` đã sửa theo. File `Nhom4_Slide_BaoCao_BigData_CO.pptx` đang mở trong PowerPoint lúc sửa nên **chưa dựng lại**.
+Script `pipeline/tools/tao_slide_bao_cao.py` đã sửa theo. File `Nhom7_Slide_BaoCao_BigData_CO.pptx` đang mở trong PowerPoint lúc sửa nên **chưa dựng lại**.
 Báo cáo Word và `KICH_BAN_THUYET_TRINH.md` đã dựng lại.
 
 Cách nhanh nhất: đóng PowerPoint (lưu chỗ đã sửa tay vào script trước, vì dựng lại sẽ ghi đè), rồi chạy

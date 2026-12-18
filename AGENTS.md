@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Đồ án môn Thực hành Big Data (nhóm 4 người, lớp 14DHTH05): hệ thống Big Data theo dõi khí CO trên Việt Nam từ vệ tinh Sentinel-5P TROPOMI,
+Đồ án môn Thực hành Big Data (Nhóm 7, 4 người, lớp 14DHTH05): hệ thống Big Data theo dõi khí CO trên Việt Nam từ vệ tinh Sentinel-5P TROPOMI,
 ghép điểm cháy NASA FIRMS và thời tiết Open-Meteo. Hai nhánh: batch (HDFS + Parquet + Spark on YARN) và streaming gần thực (Kafka + Spark Structured Streaming).
 Viết tài liệu, ghi chú, thông báo bằng tiếng Việt tự nhiên.
 

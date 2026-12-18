@@ -1,6 +1,6 @@
 # 09 · Dữ liệu thật gần thực (Sentinel-5P NRTI, FIRMS 24 giờ)
 
-Người làm: Nhóm 4 · Bắt đầu: 2026-12-18 · Xong: 2026-12-18 · Kế hoạch: `docs/KE_HOACH.md` mục 9 (phần NRT), QD-009 mục "Khi nào xem lại"
+Người làm: Nhóm 7 · Bắt đầu: 2026-12-18 · Xong: 2026-12-18 · Kế hoạch: `docs/KE_HOACH.md` mục 9 (phần NRT), QD-009 mục "Khi nào xem lại"
 
 ## (a) Trước khi làm
 

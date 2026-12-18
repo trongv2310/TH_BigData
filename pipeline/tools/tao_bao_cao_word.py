@@ -38,7 +38,7 @@ DU_BAO_THAT_BC = ("Chạy trên dữ liệu thật (`pipeline/du_bao/chay_nrt.py
                   "ô dự báo vượt P95, phù hợp với việc tháng 12/2026 đang có ~30% ô vượt (mục 4.6). Mỗi lần chạy lưu một file riêng, không "
                   "ghi đè, để khi ngày đích có lượt bay thì so được dự báo với số đo; dashboard có màn Dự báo cho phần này.")
 MC = HINH / "minh-chung"
-RA = GOC / "docs" / "bao-cao" / "Nhom4_BaoCao_DoAn_BigData_CO.docx"
+RA = GOC / "docs" / "bao-cao" / "Nhom7_BaoCao_DoAn_BigData_CO.docx"
 SLIDE_DE_XUAT = GOC / "SlideDeXuat" / "Slide_DeXuat_DoAn_BigData_CO_VeTinh.pptx"
 
 TEN_DE_TAI = ("XÂY DỰNG HỆ THỐNG BIG DATA GIÁM SÁT KHÍ CO VÀ ĐIỂM CHÁY TRÊN LÃNH THỔ VIỆT NAM "
@@ -397,7 +397,7 @@ def bia():
             r.bold = dam
             o[i].paragraphs[0].paragraph_format.space_after = Pt(2)
     hang("Giảng viên hướng dẫn:", "Trương Trung Tín", "", True)
-    hang("Lớp:", "14DHTH05 · Nhóm 4", "")
+    hang("Lớp:", "14DHTH05 · Nhóm 7", "")
     hang("Sinh viên thực hiện:", "", "MSSV", True)
     for ten, mssv in NHOM:
         hang("", ten, mssv)
@@ -432,14 +432,14 @@ def phan_dau():
     p.add_run("Giảng viên hướng dẫn").bold = True
 
     tieu_de_khong_so("LỜI CẢM ƠN")
-    doan("Nhóm 4 xin cảm ơn thầy Trương Trung Tín đã hướng dẫn môn Thực hành Big Data, từ các buổi dựng Spark Standalone, Hadoop HDFS và YARN "
+    doan("Nhóm 7 xin cảm ơn thầy Trương Trung Tín đã hướng dẫn môn Thực hành Big Data, từ các buổi dựng Spark Standalone, Hadoop HDFS và YARN "
          "đến góp ý cho đề xuất đồ án. Những bài thực hành đó là nền để nhóm tự dựng được cụm xử lý cho dữ liệu vệ tinh trong đồ án này.")
     doan("Nhóm cũng cảm ơn NASA (Earthdata, GES DISC, Harmony, FIRMS), chương trình Copernicus của Liên minh châu Âu và Cơ quan Vũ trụ châu Âu (ESA), "
          "dự án Open-Meteo và GADM đã công bố miễn phí dữ liệu mà đồ án sử dụng.")
     doan("Báo cáo chắc chắn còn thiếu sót. Nhóm mong nhận được góp ý của thầy để hoàn thiện hơn.")
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    p.add_run("Nhóm 4 · Lớp 14DHTH05").bold = True
+    p.add_run("Nhóm 7 · Lớp 14DHTH05").bold = True
 
     def doan_muc_luc():
         """Đoạn chứa trường TOC: dấu đoạn còn lại sau danh sách để rất nhỏ, khỏi tràn sang trang trắng."""

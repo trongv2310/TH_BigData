@@ -54,10 +54,10 @@ yeu-cau-mon.md
 *.pptx
 !/SlideDeXuat/Slide_DeXuat_DoAn_BigData_CO_VeTinh.pdf
 !/SlideDeXuat/Slide_DeXuat_DoAn_BigData_CO_VeTinh.pptx
-!/docs/bao-cao/Nhom4_BaoCao_DoAn_BigData_CO.docx
-!/docs/bao-cao/Nhom4_BaoCao_DoAn_BigData_CO.pdf
-!/docs/bao-cao/Nhom4_Slide_BaoCao_BigData_CO.pdf
-!/docs/bao-cao/Nhom4_Slide_BaoCao_BigData_CO.pptx
+!/docs/bao-cao/Nhom7_BaoCao_DoAn_BigData_CO.docx
+!/docs/bao-cao/Nhom7_BaoCao_DoAn_BigData_CO.pdf
+!/docs/bao-cao/Nhom7_Slide_BaoCao_BigData_CO.pdf
+!/docs/bao-cao/Nhom7_Slide_BaoCao_BigData_CO.pptx
 
 # Môi trường và bộ nhớ đệm
 .venv/

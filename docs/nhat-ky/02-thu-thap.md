@@ -1,6 +1,6 @@
 # 02 · Thu thập dữ liệu 01/2024–12/2025
 
-Người làm: Nhóm 4 (phần việc của Khải theo slide 5) · Bắt đầu: 2026-12-10 · Xong: 2026-12-10 · Kế hoạch: `docs/KE_HOACH.md` mục 5
+Người làm: Nhóm 7 (phần việc của Khải theo slide 5) · Bắt đầu: 2026-12-10 · Xong: 2026-12-10 · Kế hoạch: `docs/KE_HOACH.md` mục 5
 
 ## (a) Trước khi làm
 

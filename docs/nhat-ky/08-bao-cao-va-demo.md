@@ -1,6 +1,6 @@
 # 08 · Báo cáo Word, slide báo cáo, hướng dẫn và phân công
 
-Người làm: Nhóm 4 (soạn khung chung; mỗi thành viên duyệt phần mình theo `docs/bao-cao/PHAN_CONG.md`) · Bắt đầu: 2026-12-17 · Kế hoạch: `docs/KE_HOACH.md` mục 11
+Người làm: Nhóm 7 (soạn khung chung; mỗi thành viên duyệt phần mình theo `docs/bao-cao/PHAN_CONG.md`) · Bắt đầu: 2026-12-17 · Kế hoạch: `docs/KE_HOACH.md` mục 11
 
 ## (a) Trước khi làm
 
@@ -29,7 +29,7 @@ Người làm: Nhóm 4 (soạn khung chung; mỗi thành viên duyệt phần m�
 | Kiểm tra bản ra | mở bằng mắt / xuất PDF và ảnh bằng Word, PowerPoint qua COM rồi soi từng trang | xuất PDF, ảnh | Office có sẵn trên máy; bắt được chữ tràn, hình vỡ |
 
 **Input → output dự kiến.** Input: 7 nhật ký, 10 QD, 41 hình, ~6.650 số đo, 32 ảnh app. Output trong `docs/bao-cao/`:
-`Nhom4_BaoCao_DoAn_BigData_CO.docx` (+ PDF), `Nhom4_Slide_BaoCao_BigData_CO.pptx` (+ PDF), 3 file hướng dẫn và phân công; ảnh mới ở `docs/hinh/minh-chung/`.
+`Nhom7_BaoCao_DoAn_BigData_CO.docx` (+ PDF), `Nhom7_Slide_BaoCao_BigData_CO.pptx` (+ PDF), 3 file hướng dẫn và phân công; ảnh mới ở `docs/hinh/minh-chung/`.
 
 **Kỳ vọng (ước lượng).**
 
