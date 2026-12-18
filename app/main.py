@@ -1,17 +1,22 @@
 """Máy chủ cục bộ của dashboard. Chỉ phục vụ API và các tệp được cho phép."""
 import argparse
+import asyncio
+import json
 import logging
 import os
+import queue
 import re
+import threading
 from pathlib import Path
 
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
-from starlette.responses import FileResponse, JSONResponse
+from starlette.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from sources import Sources, clean, period_bounds
+from tro_ly import MODELS, Assistant
 
 APP = Path(__file__).resolve().parent
 PROJECT = APP.parent
@@ -29,8 +34,9 @@ class FreshStaticFiles(StaticFiles):
         return response
 
 
-def create_app(sources=None):
+def create_app(sources=None, assistant=None):
     source = sources or Sources(PROJECT)
+    helper = assistant or Assistant(PROJECT, source.docs)
 
     def result(get_data, *args):
         try:
@@ -148,6 +154,56 @@ def create_app(sources=None):
             raise HTTPException(404)
         return FileResponse(path)
 
+    def assistant_status(request):
+        return JSONResponse(helper.status())
+
+    async def assistant_ask(request):
+        try:
+            body = await request.json()
+            question = str(body.get("question") or "").strip()
+            if not (isinstance(body, dict) and 0 < len(question) <= 1000 and body.get("model", "haiku") in MODELS):
+                raise ValueError
+            item, history = body.get("item"), body.get("history") or []
+            if (item is not None and not isinstance(item, dict)) or not isinstance(history, list):
+                raise ValueError
+        except (ValueError, TypeError, AttributeError) as error:
+            raise HTTPException(422, "Câu hỏi trống, quá 1.000 ký tự hoặc model không hợp lệ.") from error
+        state = helper.status()
+        if not state["bat"]:
+            raise HTTPException(503, state["ly_do"])
+        if not helper.try_slot():
+            raise HTTPException(429, "Đang có 2 câu hỏi chạy, chờ một chút rồi hỏi lại.")
+        ask = {"question": question, "model": body.get("model", "haiku"), "screen": str(body.get("screen") or "")[:40],
+               "screen_title": str(body.get("screen_title") or "")[:80], "item": item, "history": history[-6:]}
+        stop, events = threading.Event(), queue.Queue()
+
+        def work():
+            # chạy hết trong luồng riêng: tự trả chỗ, tắt tiến trình CLI và ghi log kể cả khi trình duyệt ngắt
+            try:
+                for event in helper.ask(ask, stop):
+                    events.put(event)
+            finally:
+                events.put(None)
+
+        threading.Thread(target=work, daemon=True).start()
+
+        async def stream():
+            try:
+                while True:
+                    try:
+                        event = events.get_nowait()
+                    except queue.Empty:
+                        await asyncio.sleep(0.05)
+                        continue
+                    if event is None:
+                        break
+                    yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+            finally:
+                stop.set()
+
+        return StreamingResponse(stream(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
     def home(request):
         return FileResponse(APP / "web" / "index.html", headers={"Cache-Control": "no-cache"})
 
@@ -172,6 +228,8 @@ def create_app(sources=None):
         Route("/api/metrics/rows", metric_rows),
         Route("/api/journal", journal),
         Route("/api/journal/{group}/{name}", journal_page),
+        Route("/api/tro-ly", assistant_status),
+        Route("/api/tro-ly/hoi", assistant_ask, methods=["POST"]),
         Route("/media/{group}/{name}", media),
         Mount("/assets", FreshStaticFiles(directory=APP / "web")),
     ], exception_handlers={HTTPException: http_error})

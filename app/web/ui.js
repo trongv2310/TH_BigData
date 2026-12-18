@@ -44,7 +44,12 @@ const strokes = {
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   plus: '<path d="M5 12h14m-7-7v14"/>',
   minus: '<path d="M5 12h14"/>',
-  reset: '<path d="M4 8a8 8 0 1 1 0 8M4 4v4h4"/>'
+  reset: '<path d="M4 8a8 8 0 1 1 0 8M4 4v4h4"/>',
+  chat: '<path d="M5 18.5 3 21V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6Z"/><path d="M8 9h8m-8 4h5"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  trash: '<path d="M4 7h16m-10 4v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  send: '<path d="M4 12 20 4l-6 16-3-7Z"/><path d="m11 13 9-9"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>'
 };
 export const icon = (name, size = 18) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (strokes[name] || strokes.list) + '</svg>';
 
@@ -52,8 +57,10 @@ export const heading = (title, note = '', extra = '') =>
   '<div class="page-head"><div><h1>' + escapeHtml(title) + '</h1>' +
   (note ? '<p>' + escapeHtml(note) + '</p>' : '') + '</div>' + (extra ? '<aside>' + extra + '</aside>' : '') + '</div>';
 
+const askItem = '<button type="button" class="ask-item" title="Hỏi trợ lý về mục này" aria-label="Hỏi trợ lý về mục này">?</button>';
+
 export const cardHead = (title, note = '', extra = '') =>
-  '<div class="card-head"><div><h2>' + escapeHtml(title) + '</h2>' +
+  '<div class="card-head"><div><h2>' + escapeHtml(title) + askItem + '</h2>' +
   (note ? '<p>' + escapeHtml(note) + '</p>' : '') + '</div>' + extra + '</div>';
 
 export const empty = (title, note = '', state = '') =>
@@ -63,7 +70,7 @@ export const empty = (title, note = '', state = '') =>
 export const kpi = (label, value, foot, symbol, href = '') => {
   const element = href ? 'a href="' + escapeHtml(href) + '"' : 'div';
   return '<' + element + ' class="kpi"><span class="kpi-name">' + icon(symbol, 15) +
-    escapeHtml(label) + '</span><strong class="kpi-value">' + escapeHtml(value) +
+    escapeHtml(label) + askItem + '</span><strong class="kpi-value">' + escapeHtml(value) +
     '</strong><small class="kpi-foot">' + escapeHtml(foot) + '</small></' + (href ? 'a' : 'div') + '>';
 };
 

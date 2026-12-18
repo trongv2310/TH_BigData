@@ -2,6 +2,7 @@ import {empty, heading, icon} from './ui.js';
 import {overview, coMap, trends, fire, ml, stream} from './science.js';
 import {metrics, journal} from './system.js';
 import {forecast} from './forecast.js';
+import {initAssistant} from './tro_ly.js';
 
 const pages = [
   ['tong-quan', 'Tổng quan', 'grid', overview, 'Quan trắc'],
@@ -101,3 +102,4 @@ nav.addEventListener('click', event => {
 });
 window.addEventListener('hashchange', () => render(true));
 render();
+initAssistant();
