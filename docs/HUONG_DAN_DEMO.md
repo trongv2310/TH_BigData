@@ -110,6 +110,7 @@ powershell -ExecutionPolicy Bypass -File .\app\chay.ps1
 
 Mở http://127.0.0.1:8765 (QA đo: app lên sau 2,8 s). Màn "Gần thời gian thực" tự đọc cảnh báo mới mỗi 10 giây; màn "Dự báo" đọc lần
 chạy dự báo mới nhất khi mở (bấm lại mục menu để làm mới). Tắt app: Ctrl+C trong cửa sổ PowerShell đó.
+Trợ lý hỏi đáp (nút Hỏi góc dưới phải, nút ? cạnh tiêu đề thẻ) là công cụ ôn tập, không phải phần demo; muốn tắt thì chạy `$env:TRO_LY_LENH='tat'` trước lệnh trên (QD-013).
 
 ## 5. Tắt hết (~25 giây)
 

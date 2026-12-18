@@ -304,7 +304,7 @@ td:last-child { overflow-wrap: anywhere; }
 @media (hover: none) { .ask-item { opacity: 1; } }
 .ask-fab { position: fixed; right: 20px; bottom: 20px; z-index: 12; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 15px; border: 0; border-radius: 999px; background: var(--accent-strong); color: var(--canvas); font-weight: 720; font-size: .9rem; box-shadow: var(--shadow), 0 4px 14px #0003; }
 .ask-fab:hover { background: var(--accent); }
-.assistant { position: fixed; top: 12px; right: 12px; bottom: 12px; z-index: 14; width: min(430px, calc(100vw - 24px)); display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 13px; box-shadow: 0 18px 60px #0006; overflow: hidden; }
+.assistant { position: fixed; top: 76px; right: 12px; bottom: 12px; z-index: 14; width: min(430px, calc(100vw - 24px)); display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 13px; box-shadow: 0 18px 60px #0006; overflow: hidden; }
 .assistant-head { flex: none; display: flex; align-items: center; gap: 7px; padding: 12px 12px 11px 16px; border-bottom: 1px solid var(--line-soft); }
 .assistant-head > div:first-child { margin-right: auto; min-width: 0; }
 .assistant-head h2 { font-size: 1.05rem; }

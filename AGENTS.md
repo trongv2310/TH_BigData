@@ -28,6 +28,7 @@ bash pipeline/infra/demo_stream.sh bat_that|bat|trang_thai|tat   # (WSL) streami
 python pipeline/tools/tong_ket_nrt.py --ghi-so-do               # tổng kết, ghi số đo các lượt bay thật
 py -3.13 pipeline/du_bao/huan_luyen.py                            # GĐ10: huấn luyện dự báo 1–3 ngày (cần scikit-learn, có ở Python 3.13)
 py -3.13 pipeline/du_bao/chay_nrt.py                              # dự báo 3 ngày tới từ dữ liệu thật mới nhất (bat_that tự gọi)
+$env:TRO_LY_LENH='tat'                                            # tắt trợ lý hỏi đáp trên dashboard trước khi chạy app (QD-013)
 ```
 
 Python trên Windows (3.14) có h5py, pyarrow, pandas, matplotlib, cartopy; Python 3.13 (`py -3.13`) có scikit-learn cho GĐ10. Hadoop 3.3.6, PySpark 3.5.1, Kafka 4.1.2 chạy trong WSL `Ubuntu-22.04`

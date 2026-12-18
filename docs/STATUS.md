@@ -49,6 +49,7 @@ Trang tổng hợp cho người xem: `docs/tong-hop.html`.
 - Dự báo (PowerShell): huấn luyện, đánh giá 1–7 ngày và chọn tầm `py -3.13 pipeline/du_bao/huan_luyen.py` (~4 phút); hình căn cứ `python pipeline/tools/ve_ket_qua_10.py`; chạy trên dữ liệu thật `py -3.13 pipeline/du_bao/chay_nrt.py` (~8 s; `bat_that` tự gọi sau mỗi lượt bay).
 - Xuất lại dữ liệu cho app: `bash pipeline/infra/spark_nop.sh pipeline/jobs/xuat_cho_app.py`.
 - Trang tổng hợp (Windows): `python pipeline/tools/xuat_trang_tong_hop.py`.
+- Trợ lý hỏi đáp trên dashboard (nút Hỏi, nút ? trên thẻ; Haiku/Sonnet qua Claude Code CLI): bật sẵn nếu máy có `claude-ext`; tắt bằng `$env:TRO_LY_LENH='tat'` trước khi chạy app (QD-013).
 
 ## Cần chú ý
 
