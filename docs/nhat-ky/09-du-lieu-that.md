@@ -71,9 +71,16 @@ Chép từ `python pipeline/tools/ghi_so_do.py xem --giai-doan 09`. Lần chạy
 Trễ NASA theo từng granule: 42,1 / 58,9 phút (16/12), 41,9 / 43,3 phút (17/12); granule 15/12 (quỹ đạo 47526) giao khung VN theo CMR nhưng không có điểm nào trong khung chữ nhật.
 Trễ hệ thống chưa có: cả hai lượt đều là nạp bù (file đã nằm trên NASA trước khi bật producer). Lượt nhận trực tiếp đầu tiên dự kiến là quỹ đạo 47568 ngày 18/12.
 
-**Lượt 18/12 (quỹ đạo 47568) trễ ở phía NASA.** Producer chạy liên tục từ 10:33 18/12, hỏi CMR mỗi 10 phút, không lỗi (`loi_cuoi` rỗng).
-Lượt này dự kiến chụp khoảng 12:49 và có trên NASA khoảng 13:35–13:55, nhưng lúc 14:45 (điều phối kiểm trên CMR) và 14:44 (lần hỏi của producer, kiểm lại 14:49)
-CMR chưa có granule NRTI nào của quỹ đạo 47568; granule mới nhất là quỹ đạo 47567, không qua Việt Nam. Vì vậy vẫn chưa đo được trễ hệ thống của một lượt nhận trực tiếp.
+**Lượt nhận trực tiếp 18/12 (quỹ đạo 47568)** (phương án `truc_tiep`, `python pipeline/tools/tong_ket_nrt.py --ghi-so-do` lúc 15:53):
+
+| Lượt bay (giờ VN) | Granule | Tải | Điểm ảnh (qa > 0,5) | Ô | Cảnh báo | Ô đất liền vượt P95 | Trễ NASA (theo dấu CMR) | Trễ xử lý | Trễ hệ thống | Trễ tổng |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 18/12 12:53, quỹ đạo 47568 | 1 | 20,1 MB · 26,2 s | 2.743 (2.241) | 1.402 | 127 | 28,9% (trên 439 ô) | 41,7 phút | 51,0 s | 7.923,7 s (132 phút) | 174,7 phút |
+
+Trễ hệ thống lần này không phản ánh tốc độ của hệ thống. Dấu thời gian CMR của granule là 13:36:41, nhưng lần hỏi CMR lúc 14:44 của producer (và lần kiểm tay lúc 14:45)
+chưa thấy granule nào của quỹ đạo 47568; mới nhất là 47567, không qua Việt Nam. Khi CMR đã trả về, máy chủ tải GES DISC báo HTTP 502 ở 3 vòng hỏi liền (mỗi vòng
+thử 6 lần, lỗi cuối 15:44); vòng 15:48 tải được, 51 giây sau có cảnh báo. Lượt này mới có 1 granule (phần VN chụp 12:53:05–12:54:59), ít điểm ảnh hơn hẳn hai lượt nạp bù
+(17–23 nghìn); granule thứ hai của lượt chưa có trên CMR lúc 15:52. Vậy phần của hệ thống vẫn là ~50 giây; phần chờ là ở phía NASA (đánh chỉ mục CMR và lỗi máy chủ tải).
 
 **Đối chứng NRTI và OFFL** (thí nghiệm `nrti_vs_offl`, quỹ đạo 47483 ngày 12/12, 6.638 ô có CO qa > 0,5 ở cả hai bản):
 
@@ -100,7 +107,7 @@ Thẻ trên cùng là lượt bay gần nhất (giờ chụp thật), bản đ�
 |---|---|---|---|
 | Trễ NASA 45–65 phút | 42,6 và 50,5 phút (granule 41,9–58,9) | Đạt | thấp hơn cận dưới chút ít: lần này đo từ lúc chụp xong phần VN tới khi CMR ghi nhận |
 | Trễ xử lý < 1 phút | 39,4 và 42,8 s | Đạt | phần lớn là tải file (15–30 s/granule) |
-| Trễ hệ thống < 12 phút | chưa đo | Chưa | lượt 18/12 (quỹ đạo 47568) tới 14:49 NASA vẫn chưa phát (trễ phía NASA, xem (c)); lượt nhận trực tiếp kế tiếp: 19/12 |
+| Trễ hệ thống < 12 phút | 132 phút (lượt 18/12, nhận trực tiếp); phần của hệ thống sau khi tải được: 51 s | Không | gần hết là chờ phía NASA: CMR chưa trả về granule lúc 14:44 dù dấu thời gian là 13:36, rồi GES DISC báo HTTP 502 ba vòng hỏi (xem (c)) |
 | ~5% ô đất liền vượt P95 | 30,4% và 31,4% (16–17/12); 14% (12/12) | Không | không do nguồn: NRTI và OFFL cùng quỹ đạo khớp r = 0,999. Cột CO tháng 12/2026 cao hơn tháng 12 của 2024–2025 mà ngưỡng được tính |
 | NRTI lệch OFFL < 1% | −0,09% | Đạt | |
 | `bat_that` ~2,5 phút | 147,1 s | Đạt | |
@@ -111,5 +118,7 @@ Thẻ trên cùng là lượt bay gần nhất (giờ chụp thật), bản đ�
 - Lệnh `pkill -f producer_nrt.py` trong `bash -c "..."` tự giết chính lệnh đó (dòng lệnh chứa chữ cần tìm); trong `demo_stream.sh` không gặp vì tên nằm trong file script.
 - Bản OFFL từ năm 2026 nằm ở collection mới (v3, C4392195724) mà Harmony chưa cắt được; nếu cần tải thêm OFFL 2026 cho batch phải tải nguyên file (~220 MB/quỹ đạo).
 - Tỉ lệ vượt ngưỡng cao là phát hiện, không phải lỗi; khi trình bày nói rõ ngưỡng tính từ 2024–2025.
+- Trễ "NASA" tính theo dấu thời gian CMR có thể sai lệch lớn: lượt 18/12 có dấu 13:36 nhưng tới 14:44 tìm CMR chưa thấy. Muốn đo đúng phải ghi thêm
+  lần hỏi đầu tiên thấy granule (hiện `phat_hien` bị ghi đè bằng lần tải được) và số vòng tải lỗi.
 - Quyết định: QD-011 (thay một phần QD-009).
 - Việc tiếp: để producer chạy qua 13:30–14:30 ngày 18/12 để có lượt bay nhận trực tiếp, rồi `python pipeline/tools/tong_ket_nrt.py --ghi-so-do` để ghi trễ hệ thống.

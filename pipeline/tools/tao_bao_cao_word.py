@@ -24,6 +24,10 @@ from PIL import Image
 GOC = Path(__file__).resolve().parents[2]
 HINH = GOC / "docs" / "hinh"
 # dự báo chạy trên dữ liệu thật (nhật ký 10 mục (c)); điền sau lần chạy mốc 18/12
+DU_BAO_THAT_BC2 = ("Lần đối chiếu đầu tiên với số đo thật: dự báo phát lúc 12:38 ngày 18/12 (mốc 17/12, trước khi vệ tinh bay qua lúc 12:53) cho ngày "
+                   "18/12, so trên 439 ô đất liền có số đo của lượt 47568, có RMSE 0,00427 mol/m², lệch trung bình +0,00061; giữ CO đo gần nhất trên "
+                   "cùng các ô có RMSE 0,00611. Trung bình 439 ô: dự báo 0,0454, đo 0,0448. Một ngày và một phần lượt bay nên chỉ là một điểm kiểm tra, "
+                   "nhưng khớp với số test 2025. Sau khi lượt 18/12 về (15:48), dự báo tự chạy lại: cả nước 19/20/21/12 là 0,0440 / 0,0438 / 0,0441 mol/m².")
 DU_BAO_THAT_BC = ("Chạy trên dữ liệu thật (`pipeline/du_bao/chay_nrt.py`, tự chạy lại sau mỗi lượt bay khi bật `demo_stream.sh bat_that`): "
                   "lần chạy 14:47 ngày 18/12/2026 lấy mốc 18/12, CO gần nhất là lượt bay 17/12 vì lượt 18/12 lúc 14:45 NASA chưa phát; "
                   "118 điểm cháy FIRMS 24 giờ trong Việt Nam; thời tiết dự báo Open-Meteo cho 137 điểm. Cột CO trung bình cả nước dự báo cho "
@@ -807,8 +811,8 @@ q = (nguon.writeStream.foreachBatch(xu_ly).trigger(processingTime="5 seconds")
          "của lượt kế tiếp; màn Bản đồ CO có thêm bước xem các ngày dữ liệu thật. Bản đồ có Hoàng Sa và Trường Sa. Kiểm tra bằng 15 test API và "
          "Playwright trên 9 màn (màn Gần thời gian thực ở cả hai chế độ), hai chủ đề sáng/tối, hai kích thước màn hình.")
     hinh(MC / "app-ban-do.png", "Màn Bản đồ CO: lưới 0,1° theo ngày, lớp điểm cháy FIRMS", cao_toi_da=10)
-    hinh(MC / "app-du-lieu-that.png", "Màn Gần thời gian thực, chế độ dữ liệu thật (chụp 18/12/2026): lượt bay 17/12 lúc 13:08, bản đồ cột CO, "
-         "ô vượt P95 viền đỏ, điểm cháy FIRMS 24 giờ, độ trễ NASA, lượt kế tiếp dự kiến", cao_toi_da=12)
+    hinh(MC / "app-du-lieu-that.png", "Màn Gần thời gian thực, chế độ dữ liệu thật (chụp 18/12/2026): lượt bay nhận trực tiếp 18/12 lúc 12:53, bản đồ cột CO, "
+         "ô vượt P95 viền đỏ, điểm cháy FIRMS 24 giờ, độ trễ NASA và hệ thống, lượt kế tiếp dự kiến", cao_toi_da=12)
     hinh(MC / "app-streaming.png", "Màn Gần thời gian thực khi phát lại 03/2025: cảnh báo mới theo tỉnh, mức vượt P95, kiểm chéo với batch",
          cao_toi_da=12)
     hinh(MC / "app-phan-tich.png", "Màn Phân tích và ML: tương quan có trễ, phân cụm, hồi quy, ngưỡng P95", cao_toi_da=12)
@@ -926,6 +930,7 @@ def chuong_4():
          "trong mẫu thì mô hình tin khí hậu quá mức và thua mốc \"giữ CO gần nhất\" 4,7% ở +3 ngày. Thứ ba, mô hình kéo dự báo về mức trung bình nên trên "
          "test chỉ dự báo trúng 1,5–3,1% số ô–ngày thật sự vượt P95: bản đồ ô dự báo vượt ngưỡng chỉ nên xem là tín hiệu tham khảo.")
     doan(DU_BAO_THAT_BC)
+    doan(DU_BAO_THAT_BC2)
 
     muc("4.4. Hiệu năng lưu trữ và xử lý")
     doan("Ngoài các thí nghiệm định dạng, phân vùng, nhân bản ở mục 3.3, nhóm đo thời gian job Spark và ảnh hưởng của cấu hình. Các thí nghiệm "
@@ -970,14 +975,17 @@ def chuong_4():
 
     muc("4.6. Kết quả nhánh streaming")
     doan("Câu hỏi 3, trên dữ liệu thật: bật `demo_stream.sh bat_that` lúc 00:55 ngày 18/12/2026 (lệnh mất 147 giây từ khi cụm tắt), producer nạp "
-         "bù các lượt bay 3 ngày gần nhất mà NASA còn giữ. Số đo của từng lượt bay (nhật ký 09):")
-    bang("Dữ liệu thật Sentinel-5P NRT theo lượt bay (nạp bù)", ["Lượt bay (giờ VN)", "Granule", "Tải", "Điểm ảnh", "Cảnh báo",
+         "bù các lượt bay 3 ngày gần nhất mà NASA còn giữ, rồi nhận trực tiếp lượt 18/12. Số đo của từng lượt bay (nhật ký 09):")
+    bang("Dữ liệu thật Sentinel-5P NRT theo lượt bay (16–17/12 nạp bù, 18/12 nhận trực tiếp)", ["Lượt bay (giờ VN)", "Granule", "Tải", "Điểm ảnh", "Cảnh báo",
                                                                  "Ô đất liền vượt P95", "Trễ NASA", "Trễ xử lý"], [
         ("16/12 13:27, QĐ 47540", "2", "41,9 MB", "23.336", "702", "30,4%", "50,5 phút", "42,8 s"),
         ("17/12 13:08, QĐ 47554", "2", "51,4 MB", "17.339", "722", "31,4%", "42,6 phút", "39,4 s"),
+        ("18/12 12:53, QĐ 47568 (1 granule)", "1", "20,1 MB", "2.743", "127", "28,9%", "41,7 phút*", "51,0 s"),
     ], rong=[3.6, 1.4, 1.8, 1.8, 1.6, 2.2, 1.8, 1.8], co=10)
     doan("Từ lúc vệ tinh chụp tới lúc có cảnh báo, gần như toàn bộ thời gian là của NASA (43–51 phút); hệ thống thêm khoảng 40 giây, phần lớn là "
-         "tải file. Hai lượt này là nạp bù nên chưa có trễ chờ phát hiện; với lượt nhận trực tiếp, phần chờ thêm tối đa một chu kỳ hỏi (10 phút).")
+         "tải file. Lượt 18/12 là lượt nhận trực tiếp đầu tiên và cho thấy phía NASA có thể chậm hơn nhiều: (*) dấu thời gian CMR của granule là 13:36 "
+         "nhưng lần hỏi lúc 14:44 vẫn chưa tìm thấy, sau đó máy chủ tải GES DISC báo lỗi HTTP 502 ba vòng hỏi liền; vòng 15:48 tải được và 51 giây "
+         "sau có cảnh báo. Trễ hệ thống tính từ dấu CMR là 132 phút, nhưng phần của hệ thống chỉ khoảng 50 giây; lượt này mới có 1 trong 2 granule.")
     doan("Khoảng 30% ô đất liền vượt ngưỡng, cao hơn nhiều so với 5% của định nghĩa P95. Để biết có phải do bản NRT lệch bản OFFL (ngưỡng tính "
          "từ OFFL) hay không, nhóm so cùng quỹ đạo 47483 ngày 12/12/2026 ở cả hai bản: trên 6.638 ô chung, cột CO trung bình 0,04074 và 0,04073 "
          "mol/m², lệch trung vị −0,09%, tương quan r = 0,999; số ô đất liền vượt P95 là 277 và 265. Vậy tỉ lệ vượt cao là do cột CO tháng 12/2026 "

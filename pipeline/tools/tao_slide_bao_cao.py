@@ -802,7 +802,8 @@ def s_streaming():
                      "về, tách từng điểm ảnh trong khung Việt Nam thành một bản ghi JSON và gửi vào Kafka; lúc bật thì nạp bù ba ngày gần "
                      "nhất. Spark Structured Streaming chạy trên YARN đọc topic, mỗi micro-batch lọc qa, gán ô 0,1 độ, gộp theo quỹ đạo và "
                      "ô, so với ngưỡng P95 cùng ô cùng tháng từ batch, chỉ cảnh báo ô có ít nhất một nửa là đất liền Việt Nam. Lượt bay "
-                     "ngày 16 và 17/12, NASA mất 43 đến 51 phút để phát file, hệ thống chỉ thêm khoảng 40 giây. Tháng 12 năm nay khoảng "
+                     "ngày 16 và 17/12, NASA mất 43 đến 51 phút để phát file, hệ thống chỉ thêm khoảng 40 giây. Lượt 18/12 nhận trực tiếp: NASA tới sau 14 giờ 44 mới "
+                     "cho tìm thấy file và máy chủ tải lỗi ba lần, nên tổng trễ hơn hai giờ, nhưng phần của hệ thống vẫn chỉ 51 giây. Tháng 12 năm nay khoảng "
                      "30 phần trăm ô vượt ngưỡng; nhóm đã so bản gần thực với bản OFFL cùng quỹ đạo, khớp 0,999, nên đây là CO năm nay "
                      "cao hơn chứ không phải lỗi nguồn.")
     chuoi_buoc(sl, [("satellite", "NASA CMR", "file S5P NRTI mới, hỏi mỗi 10 phút; nạp bù 3 ngày"),
@@ -811,8 +812,8 @@ def s_streaming():
                     ("zap", "Spark SS", "trên YARN; foreachBatch: lọc qa, gán ô, so P95 ô–tháng"),
                     ("bell", "Cảnh báo", "ô ≥ 50% đất liền VN → HDFS, topic, dashboard")], 2.65, d=1.15, co_td=21,
                co_mt=17, mau_cuoi=CAM)
-    ds = [("43–51 phút", "trễ NASA: chụp → file có trên NASA (lượt 16, 17/12)"),
-          ("~40 giây", "trễ xử lý: producer thấy file → cảnh báo"),
+    ds = [("42–51 phút", "trễ NASA theo dấu CMR (lượt 16–18/12); 18/12 thực tế tìm được sau 14:44"),
+          ("40–51 giây", "trễ xử lý: tải được file → cảnh báo (18/12 nhận trực tiếp: 51 s)"),
           ("~30%", "ô đất liền vượt P95 tháng 12/2026; NRTI khớp OFFL r = 0,999")]
     for i, (so, mt) in enumerate(ds):
         o_so(sl, 0.8 + i * 6.2, 5.85, 5.8, 1.75, so, mt, co_so=26)
@@ -947,7 +948,7 @@ def s_doi_chieu():
     bang(sl, 0.8, 2.6, 11.6, [3.4, 0.9, 7.3], hang, 17, 0.98,
          canh_cot=[PP_ALIGN.LEFT, PP_ALIGN.CENTER, PP_ALIGN.LEFT])
     kl = [("check", "3 câu hỏi có câu trả lời bằng số"), ("flow", "Chạy lại cả pipeline một lệnh, 28,2 phút"),
-          ("bar", "6.851 số đo, mọi số tra được về metrics/so_do.jsonl"),
+          ("bar", "6.870 số đo, mọi số tra được về metrics/so_do.jsonl"),
           ("filetext", "12 quyết định ghi lý do, 10 nhật ký giai đoạn")]
     for i, (ic, t) in enumerate(kl):
         y = 2.6 + i * 1.78
@@ -979,12 +980,13 @@ def s_cam_on():
 
 
 # dự báo thật chạy trên dữ liệu NRTI (pipeline/du_bao/chay_nrt.py), số lấy từ nhật ký 10 mục (c)
-DU_BAO_THAT = ("chạy 14:47, CO gần nhất là lượt 17/12 (lượt 18/12 NASA chưa phát lúc 14:45). Cả nước 19/20/21/12: 0,0439 / 0,0440 / "
-               "0,0439 mol/m² (đo 17/12: 0,0421); Hà Nội 0,0570 / 0,0567 / 0,0577. Mỗi dự báo được lưu để so với số đo khi có lượt bay.")
+DU_BAO_THAT = ("dự báo 12:38 (trước lượt bay 12:53) cho 18/12: RMSE 0,00427 trên 439 ô, giữ CO gần nhất 0,00611. Lần 15:51 (có lượt 18/12) "
+               "cho cả nước 19/20/21/12: 0,0440 / 0,0438 / 0,0441 mol/m²; Hà Nội 0,0569 / 0,0556 / 0,0581.")
 DU_BAO_HOI_DAP = ("Trên test cả năm 2025, RMSE ngày mai 0,00492 mol/m², thấp hơn mốc tốt nhất 13,4%; +2 ngày hơn 4,4%; +3 ngày chỉ 2,2%, "
                   "tức sau 2–3 ngày gần bằng mốc. Số test hơi lạc quan vì lúc test dùng thời tiết đo thay dự báo; bỏ hẳn thời tiết thì sai số "
                   "chỉ tăng 0,9–3,8%, nên phần lạc quan không quá mức đó. Mô hình kéo về mức trung bình nên báo trước ô vượt P95 rất kém "
-                  "(trúng 1,5–3,1%). Mọi dự báo phát ra đều được lưu; ngày đích có lượt bay thì dashboard so dự báo với số đo (QD-012).")
+                  "(trúng 1,5–3,1%). Mọi dự báo phát ra đều được lưu; lần kiểm đầu: dự báo phát 12:38 cho 18/12 có RMSE 0,00427 trên 439 ô "
+                  "đo được, giữ CO gần nhất 0,00611; một ngày nên chỉ là một điểm kiểm tra (QD-012).")
 
 # mỗi người nói liền một lượt: Khải → Đăng → Trọng → Sang
 THU_TU = [s_bia, s_noi_dung, s_bai_toan, s_phan_cong, s_du_lieu, s_thu_thap, s_chat_luong, s_5v,          # Khải
@@ -1049,8 +1051,9 @@ HOI_DAP = [
      "Là mức L2 của ESA/Copernicus: giá trị cột CO cho từng điểm ảnh, từng lần quét; mức dưới chỉ là phổ ánh sáng. Dữ liệu còn nguyên "
      "điểm thiếu, giá trị fill, cờ qa: trong 14.150.799 điểm ảnh trong khung chỉ 46,1% dùng được. Nhóm tự lọc, cắt khung, gộp lưới, ghép nguồn bằng Spark."),
     ("Sao gọi là gần thực mà không phải thời gian thực?",
-     "Vệ tinh bay qua Việt Nam mỗi ngày một lần, quanh 13:30. NASA phát file gần thực sau 43–51 phút (đo lượt 16/12 và 17/12). "
-     "Hệ thống chỉ thêm ~40 s từ lúc thấy file (tải ~30 s, Kafka, Spark), cộng tối đa 10 phút chờ lần hỏi kế tiếp."),
+     "Vệ tinh bay qua Việt Nam mỗi ngày một lần, quanh 13:30. NASA phát file gần thực sau 42–51 phút theo dấu thời gian CMR (lượt 16–18/12). "
+     "Hệ thống chỉ thêm 40–51 s từ lúc tải được file (tải ~30 s, Kafka, Spark), cộng tối đa 10 phút chờ lần hỏi kế tiếp. Lượt nhận trực "
+     "tiếp 18/12 chậm hơn hai giờ vì NASA: tới sau 14:44 CMR mới trả về file, rồi máy chủ tải lỗi HTTP 502 ba vòng; phần hệ thống vẫn 51 s."),
     ("Streaming đang chạy dữ liệu cũ à?",
      "Không, chế độ chính là dữ liệu thật (QD-011): producer hỏi NASA CMR mỗi 10 phút, tải file Sentinel-5P NRTI mới, lúc bật nạp bù 3 ngày. "
      "Chế độ phát lại 03/2025 (QD-009) giữ làm dự phòng và để đo thông lượng, kiểm chéo với batch (100% / 99,65%)."),

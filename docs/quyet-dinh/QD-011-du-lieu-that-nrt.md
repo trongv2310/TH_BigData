@@ -36,4 +36,6 @@ Không: đây là phần slide 9 và 13 vẽ ("producer hỏi định kỳ file 
 ## Khi nào xem lại
 - Nếu NASA bật Harmony cho NRTI: chuyển sang cắt khung ở nguồn như QD-006 (giảm dung lượng tải).
 - Nếu cần cảnh báo nhanh hơn: giảm chu kỳ hỏi còn 2–3 phút; phần trễ lớn nhất vẫn là NASA (43–51 phút, không đổi được).
+  Lượt nhận trực tiếp đầu tiên (18/12, quỹ đạo 47568) cho thấy phía NASA còn có thể chậm hơn nhiều: CMR chưa trả về granule tới sau 14:44 (dấu thời gian 13:36),
+  GES DISC báo HTTP 502 ba vòng hỏi; trễ hệ thống đo được 132 phút, trong đó phần của hệ thống sau khi tải được chỉ 51 giây (nhật ký 09).
 - Nếu số ô vượt P95 tiếp tục cao (12/12/2026: ~14% ô đất liền ở cả NRTI lẫn OFFL; 16–17/12: ~30%; theo định nghĩa P95 chỉ ~5%): ngưỡng 2024–2025 có thể thấp so với năm 2026; cân nhắc ngưỡng cập nhật theo năm.

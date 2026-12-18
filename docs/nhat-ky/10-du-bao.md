@@ -52,6 +52,7 @@ Một lần chạy (mô hình có seed cố định). Với dự báo thật: th
 | 12:38 | Sửa: chỉ giữ điểm cháy rơi vào ô có đất liền VN (99,9% điểm lúc huấn luyện nằm trong các ô này); chạy lại | như trên | 321 điểm trong VN; cả nước 0,0430 (đo 17/12: 0,0421), 745 ô vượt P95; 7,9 s |
 | 12:39 | Nối vào streaming: `demo_stream.sh bat_that` bật `pipeline/du_bao/tu_dong.sh` (5 phút một lần gọi `chay_nrt.py --neu-co-luot-moi` bằng Python Windows qua WSL interop); `tat` dừng nó | `bash pipeline/du_bao/tu_dong.sh` (bật tay lần này để không khởi động lại cụm) | lần gọi qua WSL chạy được; vòng tự động chờ lượt bay mới |
 | 14:47 | Chạy thật mốc 18/12 (lượt 18/12, quỹ đạo 47568, lúc 14:45 NASA chưa phát; CO gần nhất là lượt 17/12) | `py -3.13 pipeline/du_bao/chay_nrt.py --ngay-moc 2026-12-18` | dự báo 19, 20, 21/12; 7,4 s. Sửa mặc định của `chay_nrt.py`: mốc = hôm nay (giờ VN) khi dữ liệu thật mới nhất cách không quá 2 ngày, để vòng tự động không quay về mốc 17/12 |
+| 15:51 | Vòng tự động thấy lượt 18/12 (quỹ đạo 47568, về lúc 15:48, xem nhật ký 09) và chạy lại mốc 18/12 | `pipeline/du_bao/tu_dong.sh` | dự báo mới cho 19–21/12; đối chiếu được dự báo 12:38 cho 18/12 với số đo |
 | 12:40–12:50 | Dashboard: màn "Dự báo 1–3 ngày", API `/api/forecast`, `/api/forecast/map?h=`; 3 test API mới; Playwright tối/sáng × desktop/mobile | `python -m unittest discover -s app/tests`; `python app/tests/chup_man_hinh.py --pages du-bao` | 15/15 test đạt; 4 ảnh `docs/screenshots/app-du-bao-*.png` |
 
 ## (c) Số đo
@@ -91,10 +92,16 @@ giữ CO gần nhất: 1,7% / 1,1% / 1,0% và 2,1% / 1,4% / 1,0%.
 | 18/12 14:47 | 18/12 | 17/12 (cũ 1 ngày) | 118 điểm | 19/12 | 0,0439 | 0,0570 | 0,0430 | 0,0435 | 0,0417 | 1.052 |
 | | | | | 20/12 | 0,0440 | 0,0567 | 0,0432 | 0,0437 | 0,0418 | 1.167 |
 | | | | | 21/12 | 0,0439 | 0,0577 | 0,0430 | 0,0437 | 0,0411 | 1.057 |
+| 18/12 15:51 | 18/12 | 18/12 (QĐ 47568, 439 ô đất liền) + 17/12 | 118 điểm | 19/12 | 0,0440 | 0,0569 | 0,0430 | 0,0440 | 0,0417 | 1.058 |
+| | | | | 20/12 | 0,0438 | 0,0556 | 0,0431 | 0,0434 | 0,0418 | 1.127 |
+| | | | | 21/12 | 0,0441 | 0,0581 | 0,0430 | 0,0440 | 0,0410 | 1.111 |
 
 Số đo thật để so: cả nước 16/12 0,0408, 17/12 0,0421 mol/m² (ô ≥ 50% đất liền có số đo). Lần 12:39 chạy lại qua WSL (kiểm vòng tự động) ra đúng số của lần 12:38.
 70 ô ven biển, biên giới không có điểm thời tiết 0,5° (lưới thời tiết chỉ lấy ô ≥ 20% đất liền); mô hình vẫn dự báo nhờ xử lý giá trị thiếu.
-Dự báo vs thực tế: chưa có (lượt 18/12 chưa về lúc viết; xem `du_bao_doi_chieu.json` và màn Dự báo khi có).
+**Dự báo so với thực tế** (`data/app/stream/nrt/du_bao_doi_chieu.json`): dự báo phát lúc 12:38 ngày 18/12 (trước khi vệ tinh bay qua lúc 12:53) cho ngày 18/12,
+so trên 439 ô đất liền có số đo của lượt 47568: RMSE 0,00427 mol/m², MAE 0,00344, lệch trung bình +0,00061; giữ CO gần nhất (17/12) trên cùng các ô: RMSE 0,00611.
+Cả nước (cùng 439 ô) dự báo 0,0454, đo 0,0448; Tây Bắc (190 ô) 0,0423 so với 0,0435. Một ngày, một phần lượt bay (1 granule) nên chỉ là một điểm kiểm tra,
+nhưng khớp với test 2025 (RMSE h = 1 là 0,00492, hơn giữ CO gần nhất 16%).
 
 ## (d) Hình
 
