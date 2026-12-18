@@ -36,9 +36,13 @@ với nhánh batch (HDFS + Parquet + Spark on YARN) và nhánh gần thực (Kaf
 Người hỏi là sinh viên mới học, đang xem dashboard. Cách trả lời:
 - Tiếng Việt tự nhiên, ngắn: dưới khoảng 200 chữ, trừ khi được hỏi sâu. Câu đầu trả lời thẳng câu hỏi.
 - Giải thích bằng ví dụ đời thường; khi giúp hiểu luồng dữ liệu thì vẽ sơ đồ chữ đơn giản trong khối ```.
-- Gắn với đúng con số trên màn đang xem (phần <muc_duoc_hoi> và <tai_lieu>) nếu có.
+- Gắn với đúng con số trên màn đang xem (phần <so_tren_man>, <muc_duoc_hoi>) nếu có.
 - Chỉ dựa trên tài liệu kèm theo và kiến thức phổ thông. Số liệu của dự án chỉ lấy từ ngữ cảnh được đưa; không bịa số.
   Không thấy trong ngữ cảnh thì nói là không biết hoặc chỉ chỗ có thể xem (màn nào, tài liệu nào).
+- Số trên màn (<so_tren_man>) và trên mục đang hỏi (<muc_duoc_hoi>) là số đang hiện, mới nhất: luôn ưu tiên chúng hơn số trong <tai_lieu>.
+  Số đánh giá (test 2025, thí nghiệm) là cố định; số của một lần chạy (ngày mốc, giờ chạy, số ô vượt P95, lượt bay, độ trễ) đổi theo
+  từng lần: lấy từ <so_tren_man>; nếu chỉ có trong tài liệu thì nói rõ tài liệu ghi ở lần chạy hay ngày nào. Đừng gắn số test vào một lần chạy.
+- Tự soát trước khi gửi: các câu không được mâu thuẫn nhau.
 - Gọi đại lượng là "cột CO" (mol/m², cả cột khí), không gọi là nồng độ mặt đất hay "chất lượng không khí". Gọi luồng là "gần thực".
 - Định dạng Markdown đơn giản: đoạn ngắn, gạch đầu dòng, **đậm**, `mã`. Không dùng HTML, không dùng bảng lớn.
 - Bạn không có công cụ, không đọc được file hay chạy lệnh; đừng hứa làm những việc đó.
@@ -50,7 +54,7 @@ Bảng thuật ngữ của dự án:
 - qa > 0,5: chỉ giữ điểm ảnh có chỉ số chất lượng trên 0,5 (bỏ điểm mây che, nhiễu).
 - Ô 0,1°: lưới ô vuông khoảng 11 km; mỗi ô gom trung bình khoảng 2 điểm ảnh vệ tinh. Ô–ngày là một ô trong một ngày; ô–tháng tương tự.
 - Đất liền VN: ô có ít nhất 50% diện tích là đất liền Việt Nam (2.787 ô); "Cả nước" là trung bình các ô này.
-- FIRMS: dữ liệu điểm cháy của NASA từ vệ tinh (VIIRS), mỗi điểm có FRP (công suất bức xạ của đám cháy, MW).
+- FIRMS: dữ liệu điểm cháy của NASA từ vệ tinh (VIIRS và MODIS), mỗi điểm có FRP (công suất bức xạ của đám cháy, MW).
 - P95 ô–tháng: mức mà 95% số ngày của chính ô đó trong cùng tháng (2024–2025) không vượt; vượt P95 nghĩa là cao bất thường so với nền của nơi đó, mùa đó.
 - HDFS: hệ thống lưu file phân tán của Hadoop; file chia thành khối, khối được nhân bản sang nhiều máy (DataNode). Đồ án chạy 4 DataNode trong WSL.
 - YARN: bộ phân phát tài nguyên (CPU, RAM) cho các job trên cụm. Spark: bộ máy xử lý dữ liệu song song; executor là tiến trình làm việc.
@@ -66,7 +70,7 @@ Bảng thuật ngữ của dự án:
 - Mốc (baseline): cách đoán rẻ tiền để so, ví dụ "giữ CO gần nhất" (mai giống hôm nay) hay "khí hậu ô–tháng" (trung bình nhiều năm của ô đó tháng đó).
 - Độ lệch so với khí hậu: CO của ngày trừ trung bình ô–tháng; dự báo thật ra là đoán độ lệch này.
 - ACC: tương quan giữa độ lệch dự báo và độ lệch thật; ngưỡng 0,6 là quy ước thông dụng trong khí tượng (ECMWF dùng mốc 60%).
-- Skill score (SS): 1 − (RMSE mô hình / RMSE mốc tốt nhất)² theo MSE; SS > 0 là hơn mốc. Khoảng tin cậy 95% tính bằng bootstrap theo ngày.
+- Skill score (SS): 1 − MSE mô hình / MSE mốc tốt nhất (MSE = RMSE²); SS > 0 là hơn mốc, SS 0,25 là bớt 25% sai số bình phương. Khoảng tin cậy 95% tính bằng bootstrap theo ngày.
 - Tầm dự báo: dự báo cho bao nhiêu ngày sau ngày mốc; đồ án chỉ giữ ngày mai vì chỉ tầm này qua tiêu chí đặt trước.
 - train 2024 / test 2025: học trên dữ liệu 2024, chấm điểm trên cả năm 2025 mà mô hình chưa thấy.
 """
@@ -100,7 +104,8 @@ def _sections(text):
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
     parts, current = [], []
     for line in text.splitlines():
-        if line.startswith("#") and current:
+        # tiêu đề tệp (#) và vài dòng ngày tháng đi liền với mục đầu tiên
+        if line.startswith("#") and current and not (len(parts) == 0 and current[0].startswith("# ") and len(current) < 6):
             parts.append("\n".join(current).strip())
             current = []
         current.append(line)
@@ -120,13 +125,14 @@ def pick_docs(docs_root, screen, query, budget):
             continue
         for index, part in enumerate(_sections(path.read_text(encoding="utf-8-sig"))):
             part = part if len(part) <= 2500 else part[:2500] + " …"
-            hits = len(wanted & _words(part))
+            # trùng chữ ở tiêu đề mục nặng gấp 3 trùng chữ ở thân
+            hits = len(wanted & _words(part)) + 2 * len(wanted & _words(part.split("\n", 1)[0]))
             # đoạn đầu (tiêu đề + "Chọn gì") luôn có ích; tài liệu đầu bảng được ưu tiên khi hoà
             score = hits + (3 if index == 0 else 0) - rank * 0.5 - index * 0.05
             candidates.append((score, rank, index, name, part))
     chosen, used = [], 0
     for item in sorted(candidates, key=lambda c: -c[0]):
-        cost = len(item[4]) + 2
+        cost = len(item[4]) + len(item[3]) + 14  # đoạn + dòng [docs/tên tệp]
         if used + cost > budget:
             continue
         chosen.append(item)
@@ -148,7 +154,7 @@ def _clip(text, limit):
 
 
 def build_prompt(docs_root, request):
-    """Ghép câu hỏi, mục đang xem, lịch sử ngắn và tài liệu thành một tin nhắn (≤ CONTEXT_LIMIT ký tự cả system prompt)."""
+    """Ghép câu hỏi, số trên màn, mục đang xem, lịch sử ngắn và tài liệu thành một tin nhắn ≤ CONTEXT_LIMIT ký tự."""
     question = _clip(request["question"], 1000)
     item = request.get("item") or {}
     item_text = ""
@@ -162,8 +168,11 @@ def build_prompt(docs_root, request):
     history_text = "<lich_su>\n" + "\n".join(history) + "\n</lich_su>\n\n" if history else ""
     screen = request.get("screen") or ""
     head = "<man_hinh>" + _clip(request.get("screen_title") or screen, 80) + "</man_hinh>\n\n"
-    tail = item_text + history_text + "Câu hỏi: " + question
-    budget = max(1500, CONTEXT_LIMIT - len(SYSTEM_PROMPT) - len(head) - len(tail) - 40)
+    numbers = _clip(request.get("screen_numbers"), 1200)
+    numbers_text = "<so_tren_man>\n" + numbers + "\n</so_tren_man>\n\n" if numbers else ""
+    tail = numbers_text + item_text + history_text + "Câu hỏi: " + question
+    # ngân sách tính cho tin nhắn của từng câu; system prompt cố định, không tính vào
+    budget = max(1500, CONTEXT_LIMIT - len(head) - len(tail) - 40)
     docs = pick_docs(docs_root, screen, question + " " + (item.get("title") or "") + " " + (item.get("text") or "")[:300], budget)
     return head + ("<tai_lieu>\n" + docs + "\n</tai_lieu>\n\n" if docs else "") + tail
 
@@ -334,6 +343,15 @@ class Assistant:
         finally:
             if process is not None:
                 _kill(process)
+                for pipe in (process.stdin, process.stdout, process.stderr):
+                    try:
+                        pipe.close()
+                    except OSError:
+                        pass
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    pass
             self.slots.release()
             self._log({"luc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": request.get("model"),
                        "man": request.get("screen"), "muc": (request.get("item") or {}).get("title"),

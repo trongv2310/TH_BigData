@@ -174,7 +174,8 @@ def create_app(sources=None, assistant=None):
         if not helper.try_slot():
             raise HTTPException(429, "Đang có 2 câu hỏi chạy, chờ một chút rồi hỏi lại.")
         ask = {"question": question, "model": body.get("model", "haiku"), "screen": str(body.get("screen") or "")[:40],
-               "screen_title": str(body.get("screen_title") or "")[:80], "item": item, "history": history[-6:]}
+               "screen_title": str(body.get("screen_title") or "")[:80], "screen_numbers": str(body.get("screen_numbers") or "")[:2000],
+               "item": item, "history": history[-6:]}
         stop, events = threading.Event(), queue.Queue()
 
         def work():

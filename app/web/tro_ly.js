@@ -52,13 +52,13 @@ export function itemOf(node) {
   return {title, text: clip(node.innerText ? textOf(node) : copy.textContent, 1500)};
 }
 
-// khi không chọn thẻ: gửi đầu trang và các ô KPI của màn để câu trả lời gắn với số đang hiện
-function screenContext() {
+// luôn gửi đầu trang và các ô KPI của màn (ngày mốc, giờ chạy, số ô vượt P95…) để câu trả lời dùng số đang hiện
+function screenNumbers() {
   const main = document.querySelector('main');
-  if (!main) return null;
+  if (!main) return '';
   const parts = [main.querySelector('.page-head'), ...main.querySelectorAll('.kpi')].filter(Boolean)
-    .map(node => itemOf(node).text);
-  return parts.length ? {title: 'Toàn màn ' + screenTitle(), text: clip(parts.join('\n'), 1200)} : null;
+    .map(node => textOf(node).trim().replace(/\s*\n\s*/g, ' · '));
+  return clip(parts.join('\n'), 1200);
 }
 
 function build() {
@@ -194,7 +194,7 @@ async function send(text) {
   try {
     const response = await fetch('/api/tro-ly/hoi', {
       method: 'POST', signal: running.signal, headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({question, model, screen: route(), screen_title: screenTitle(), item: item || screenContext(), history}),
+      body: JSON.stringify({question, model, screen: route(), screen_title: screenTitle(), screen_numbers: screenNumbers(), item, history}),
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));

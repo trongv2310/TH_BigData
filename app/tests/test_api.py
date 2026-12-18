@@ -1,8 +1,10 @@
 """Kiểm tra API bằng dữ liệu dự án và mẫu nhỏ tách biệt cho hợp đồng đang chờ."""
 import json
+import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,6 +16,9 @@ APP = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP))
 from main import create_app  # noqa: E402
 from sources import Sources  # noqa: E402
+from tro_ly import SYSTEM_PROMPT, Assistant, build_prompt  # noqa: E402
+
+FAKE = '"{python}" "' + str(APP / "tests" / "claude_gia.py") + '"'
 
 
 class ProjectApi(unittest.TestCase):
@@ -266,6 +271,76 @@ class ExportApi(unittest.TestCase):
         self.assertEqual(slice_["day"], "2026-12-20")
         self.assertEqual(slice_["cells"], [[100, 40, 0.06, None, 0.05], [101, 40, 0.04, None, 0.05]])
         self.assertEqual(slice_["marks"], [[100, 40]])
+
+
+class AssistantApi(unittest.TestCase):
+    """Trợ lý với lệnh giả (tests/claude_gia.py) thay cho Claude Code CLI."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.source = Sources(APP.parent)
+
+    def client(self, command=None, **options):
+        helper = Assistant(APP.parent, self.source.docs, Path(self.folder.name), command=command, **options)
+        return TestClient(create_app(self.source, helper))
+
+    @staticmethod
+    def events(response):
+        return [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+
+    def ask(self, client, **extra):
+        return client.post("/api/tro-ly/hoi", json={"question": "P95 ô–tháng là gì?", "screen": "du-bao", **extra})
+
+    def test_streams_answer_from_command_in_env(self):
+        with mock.patch.dict(os.environ, {"TRO_LY_LENH": FAKE + " ok {model}"}):
+            client = self.client()
+        self.assertTrue(client.get("/api/tro-ly").json()["bat"])
+        response = self.ask(client, model="sonnet", item={"title": "Độ tin cậy theo tầm", "text": "Ngày mai RMSE 0,00492"})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.headers["content-type"].startswith("text/event-stream"))
+        events = self.events(response)
+        self.assertEqual(events[0], {"t": "start", "model": "claude-sonnet-5-5"})
+        self.assertEqual("".join(e["text"] for e in events if e["t"] == "delta"), "**P95** là mức cao bất thường. [có ngữ cảnh]")
+        self.assertEqual(events[-1]["t"], "done")
+        log = (Path(self.folder.name) / "lich_su.jsonl").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(json.loads(log[-1])["muc"], "Độ tin cậy theo tầm")
+
+    def test_missing_or_disabled_cli(self):
+        for command in ("khong_co_lenh_nay_xyz -p", "tat"):
+            client = self.client(command)
+            self.assertFalse(client.get("/api/tro-ly").json()["bat"])
+            response = self.ask(client)
+            self.assertEqual(response.status_code, 503)
+            self.assertIn("chưa bật trên máy này", response.json()["detail"])
+        events = self.events(self.ask(self.client(FAKE + " loi")))
+        self.assertEqual(events[-1]["t"], "error")
+
+    def test_time_limit_stops_command(self):
+        client = self.client(FAKE + " cham", time_limit=2)
+        events = self.events(self.ask(client))
+        self.assertEqual(events[-1]["code"], "qua_gio")
+        self.assertLess(events[-1]["total_ms"], 10_000)
+        self.assertEqual(self.ask(client).status_code, 200)  # đã trả chỗ chạy
+
+    def test_bad_request_and_prompt_size(self):
+        client = self.client(FAKE + " ok")
+        self.assertEqual(client.post("/api/tro-ly/hoi", json={"question": ""}).status_code, 422)
+        self.assertEqual(client.post("/api/tro-ly/hoi", json={"question": "a", "model": "opus"}).status_code, 422)
+        prompt = build_prompt(self.source.docs, {"question": "ACC là gì?", "screen": "du-bao",
+                                                 "history": [{"role": "user", "text": "x" * 5000}] * 10})
+        self.assertIn("<tai_lieu>", prompt)
+        self.assertLessEqual(len(prompt), 12_000)
+
+    def test_screen_numbers_without_item(self):
+        """Bấm Hỏi chung (không chọn thẻ) vẫn gửi số đang hiện; system prompt dặn ưu tiên số đó hơn nhật ký."""
+        numbers = "Dự báo cột CO · Mốc 18/12/2026 · chạy 20:24 18/12/2026\nÔ vượt P95 · 959 · trên 2.787 ô đất liền VN"
+        prompt = build_prompt(self.source.docs, {"question": "Có bao nhiêu ô vượt P95?", "screen": "du-bao",
+                                                 "screen_numbers": numbers})
+        self.assertIn("<so_tren_man>\n" + numbers, prompt)
+        self.assertNotIn("<muc_duoc_hoi>", prompt)
+        self.assertLess(prompt.index("<tai_lieu>"), prompt.index("<so_tren_man>"))  # số trên màn nằm sát câu hỏi
+        self.assertIn("ưu tiên chúng hơn số trong <tai_lieu>", SYSTEM_PROMPT)
 
 
 if __name__ == "__main__":
