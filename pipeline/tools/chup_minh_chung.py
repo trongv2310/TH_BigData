@@ -47,6 +47,7 @@ def main():
         ("spark-executors", f"{spark}/executors/", "#active-executors-table tbody tr", None, 900),
         ("app-streaming", "http://127.0.0.1:8765/#streaming?nguon=phat_lai", "#refresh-stream", None, 1300),
         ("app-du-lieu-that", "http://127.0.0.1:8765/#streaming?nguon=that", '#nrt-map canvas[data-ready="true"]', None, 1300),
+        ("app-du-bao", "http://127.0.0.1:8765/#du-bao", '#forecast-map canvas[data-ready="true"]', None, 1100),
         ("app-tong-quan", "http://127.0.0.1:8765/#tong-quan", 'canvas[data-ready="true"]', None, 1100),
         ("app-ban-do", "http://127.0.0.1:8765/#ban-do", 'canvas[data-ready="true"]', None, 1100),
         ("app-phan-tich", "http://127.0.0.1:8765/#phan-tich", ".card", None, 1300),

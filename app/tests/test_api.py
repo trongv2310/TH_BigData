@@ -97,6 +97,18 @@ class ProjectApi(unittest.TestCase):
         self.assertTrue(results["available"])
         self.assertTrue(all(row["co_tb"] > row["nguong"] for row in results["rows"]))
 
+    def test_real_forecast(self):
+        data = self.client.get("/api/forecast").json()
+        if not data["available"] or not data["evaluated"]:
+            self.skipTest("Cần mô hình GĐ10 và một lần chạy dự báo thật.")
+        self.assertEqual([item["h"] for item in data["run"]["horizons"]], [1, 2, 3])
+        self.assertEqual([test["h"] for test in data["tests"]], [1, 2, 3])
+        for item in data["run"]["horizons"]:
+            slice_ = self.client.get("/api/forecast/map", params={"h": item["h"]}).json()
+            self.assertEqual(slice_["day"], item["ngay_dich"])
+            self.assertEqual(len(slice_["cells"]), item["so_o_du_bao"])
+            self.assertEqual(len(slice_["marks"]), item["so_o_vuot_p95"])
+
     def test_status_table_marks_finished_stages(self):
         overview = self.client.get("/api/overview").json()
         if not overview["kpi"]["replay_delay"]:
@@ -195,6 +207,56 @@ class ExportApi(unittest.TestCase):
         self.assertEqual(slice_["marks"], [])
         self.assertEqual(self.client.get("/api/stream/nrt/map?day=2026-12-17").json()["cells"], slice_["cells"])
         self.assertEqual(self.client.get("/api/stream/nrt/map?orbit=1&day=2026-12-17").status_code, 422)
+
+    def test_forecast_empty_and_invalid_horizon(self):
+        data = self.client.get("/api/forecast").json()
+        self.assertFalse(data["available"])
+        self.assertEqual((data["tests"], data["checks"], data["observed"]), ([], [], []))
+        self.assertEqual(self.client.get("/api/forecast/map?h=1").json()["cells"], [])
+        self.assertEqual(self.client.get("/api/forecast/map?h=4").status_code, 422)
+
+    def test_forecast_run_map_regions_and_checks(self):
+        nrt = self.data / "stream" / "nrt"
+        (nrt / "du_bao").mkdir(parents=True)
+        pq.write_table(pa.table({"o_lat": [100, 101, 5], "o_lon": [40, 40, 6], "ty_le_dat_vn": [1.0, 0.6, 0.2],
+                                 "vung_trong_tam": ["Hà Nội", "", ""]}), self.data / "o_luoi.parquet")
+        cell = {"qd": 47568, "ngay_vn": "2026-12-18", "chup_utc": "2026-12-18T05:50:00Z", "nguong": 0.05, "trong_vn": True}
+        # ô (5, 6) chỉ 20% đất liền: không tính vào trung bình vùng
+        (nrt / "o_luot.jsonl").write_text("\n".join(json.dumps({**cell, **c}) for c in (
+            {"o_lat": 100, "o_lon": 40, "tong_co": 0.12, "so_diem": 2},
+            {"o_lat": 101, "o_lon": 40, "tong_co": 0.04, "so_diem": 1},
+            {"o_lat": 5, "o_lon": 6, "tong_co": 0.9, "so_diem": 1})) + "\n", encoding="utf-8")
+        horizon = {"phuong_phap": "hgb", "so_o_du_bao": 2, "so_o_vuot_p95": 1, "thieu_thoi_tiet": 0,
+                   "vung": {"Cả nước": {"co_tb": 0.05, "so_o": 2}}, "danh_gia_test_2025": {}}
+        run = {"chay_luc": "2026-12-18T14:10:00+07:00", "ngay_moc": "2026-12-18", "nguon": {},
+               "o": [[100, 40], [101, 40], [102, 40]], "co_gan": [0.06, 0.04, None],
+               "tam": [{**horizon, "h": h, "ngay_dich": f"2026-12-{18 + h}", "du_bao": [0.06, 0.04, None],
+                        "nguong": [0.05, 0.05, 0.05]} for h in (1, 2, 3)]}
+        (nrt / "du_bao" / "r1.json").write_text(json.dumps(run), encoding="utf-8")
+        (nrt / "du_bao_lich_su.jsonl").write_text(json.dumps({"file": "r1.json"}) + "\n", encoding="utf-8")
+        (nrt / "du_bao_doi_chieu.json").write_text(json.dumps([
+            {"ngay_dich": "2026-12-18", "chay_luc": "2026-12-17T14:00:00+07:00", "h": 1, "rmse": 0.004, "vung": {}},
+            {"ngay_dich": "2026-12-19", "chay_luc": "2026-12-18T14:00:00+07:00", "h": 1, "rmse": 0.005, "vung": {}}]),
+            encoding="utf-8")
+        option = {"rmse": 0.006, "mae": 0.004, "r2": 0.6}
+        (self.data / "du_bao_danh_gia.json").write_text(json.dumps({"tam": [{
+            "h": 1, "moc_tot_nhat": "tron_khi_hau_do_lech", "cai_thien_pct": 10.0, "so_dong_test": 9,
+            "phuong_an": {"hgb": {**option, "rmse": 0.0054}, "tron_khi_hau_do_lech": option, "giu_co_gan_nhat": option,
+                          "khi_hau_o_thang": option, "hgb_khong_thoi_tiet": option}}]}), encoding="utf-8")
+        data = self.client.get("/api/forecast").json()
+        self.assertTrue(data["available"])
+        self.assertEqual(data["tests"][0]["best_baseline"], "tron_khi_hau_do_lech")
+        self.assertEqual(data["tests"][0]["model"]["rmse"], 0.0054)
+        observed = data["observed"][0]
+        self.assertEqual(observed["day"], "2026-12-18")
+        self.assertAlmostEqual(observed["Cả nước"]["co_tb"], 0.05)
+        self.assertEqual(observed["Hà Nội"], {"co_tb": 0.06, "so_o": 1})
+        self.assertEqual(observed["TP.HCM"], {"co_tb": None, "so_o": 0})
+        self.assertEqual([row["ngay_dich"] for row in data["checks"]], ["2026-12-19", "2026-12-18"])
+        slice_ = self.client.get("/api/forecast/map?h=2").json()
+        self.assertEqual(slice_["day"], "2026-12-20")
+        self.assertEqual(slice_["cells"], [[100, 40, 0.06, None, 0.05], [101, 40, 0.04, None, 0.05]])
+        self.assertEqual(slice_["marks"], [[100, 40]])
 
 
 if __name__ == "__main__":

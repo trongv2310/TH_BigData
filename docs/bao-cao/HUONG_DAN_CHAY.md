@@ -30,6 +30,8 @@ Cần khoảng 8 GB RAM trống cho WSL khi chạy Spark (đo được: lúc job
 7. **Đặt jar Spark lên HDFS** (bớt ~8 s mỗi job): `bash pipeline/infra/tao_spark_archive.sh`.
 8. **Python trên Windows** (dashboard): `pip install -r app/requirements.txt` (Starlette, Uvicorn, PyArrow). Vẽ hình cần thêm `matplotlib cartopy`;
    dựng báo cáo, slide cần `python-docx python-pptx pywin32 pymupdf` và Microsoft Office.
+   Dự báo 1–3 ngày cần một Python có `scikit-learn joblib numpy pandas pyarrow` (máy demo dùng sẵn Python 3.13: `py -3.13`);
+   `demo_stream.sh` gọi nó qua WSL bằng đường dẫn trong biến `PY_DU_BAO`.
 9. **Tài khoản** (chỉ khi tải lại dữ liệu): tạo token NASA Earthdata, lưu vào `%USERPROFILE%\.earthdata_token` (Windows) hoặc `~/.earthdata_token` (WSL);
    trong Earthdata chấp nhận EULA Copernicus Sentinel và cấp quyền ứng dụng "NASA GESDISC DATA ARCHIVE". Không in, không chép, không commit token.
 
@@ -61,6 +63,8 @@ Thời gian ghi bên cạnh là số đo ngày 10–11/12/2026 trên máy demo. 
 | Bật streaming, dữ liệu thật | `bash pipeline/infra/demo_stream.sh bat_that` | ~2,5 phút từ khi cụm tắt (đo 147 s); nạp bù 3 ngày chạy nền thêm 3–4 phút |
 | Bật streaming, phát lại 03/2025 (dự phòng) | `bash pipeline/infra/demo_stream.sh bat` | ~35 s |
 | Xem trạng thái streaming | `bash pipeline/infra/demo_stream.sh trang_thai` | |
+| Huấn luyện lại mô hình dự báo 1–3 ngày (PowerShell) | `py -3.13 pipeline/du_bao/huan_luyen.py` | 93 s |
+| Chạy dự báo trên dữ liệu thật mới nhất (PowerShell; `bat_that` tự gọi sau mỗi lượt bay) | `py -3.13 pipeline/du_bao/chay_nrt.py` | ~8 s |
 | Dashboard (PowerShell trên Windows) | `powershell -ExecutionPolicy Bypass -File .\app\chay.ps1` → http://127.0.0.1:8765 | ~3 s |
 | Tắt streaming, tắt cụm | `bash pipeline/infra/demo_stream.sh tat` rồi `bash pipeline/infra/tat.sh` | ~25 s |
 

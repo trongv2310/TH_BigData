@@ -580,6 +580,98 @@ class Sources:
         return {"cells": cells, "marks": marks, "fires": fires, "fire_count": len(fires),
                 "orbit": orbit, "day": day}
 
+    # ---- Dự báo 1–3 ngày (GĐ10): pipeline/du_bao/chay_nrt.py ghi vào data/app/stream/nrt/ ----
+    FORECAST_REGIONS = ("Cả nước", "Tây Bắc", "Hà Nội", "TP.HCM", "ĐBSCL")
+
+    def land_regions(self):
+        """{(o_lat, o_lon): vùng trọng tâm hoặc ''} cho ô ≥ 50% đất liền VN (cùng mặt nạ với cảnh báo và dự báo)."""
+        path = self.data / "o_luoi.parquet"
+        if not path.is_file():
+            return {}
+        return self._land_regions(path.stat().st_mtime_ns)
+
+    @lru_cache(maxsize=1)
+    def _land_regions(self, modified):
+        rows = ds.dataset(self.data / "o_luoi.parquet", format="parquet").to_table(
+            columns=["o_lat", "o_lon", "ty_le_dat_vn", "vung_trong_tam"]).to_pylist()
+        return {(row["o_lat"], row["o_lon"]): row["vung_trong_tam"] or "" for row in rows if (row["ty_le_dat_vn"] or 0) >= 0.5}
+
+    def forecast_runs(self):
+        return read_jsonl(self.nrt_dir() / "du_bao_lich_su.jsonl")
+
+    def forecast_file(self, run):
+        path = safe_file(self.nrt_dir() / "du_bao", run["file"])
+        return self._forecast_file(path, path.stat().st_mtime_ns) if path.is_file() else None
+
+    @lru_cache(maxsize=4)
+    def _forecast_file(self, path, modified):
+        return clean(json.loads(path.read_text(encoding="utf-8-sig")))
+
+    def observed_regions(self):
+        """CO đo thật (NRTI) trung bình theo ngày và vùng, trên ô ≥ 50% đất liền VN có số đo."""
+        land = self.land_regions()
+        days = defaultdict(lambda: defaultdict(lambda: [0.0, 0, 0.0, 0]))
+        for (qd, iy, ix), (total, count, *_, cell_day, _) in self.nrt_tables()["cells"].items():
+            if (iy, ix) in land and count:
+                cell = days[cell_day][(iy, ix)]
+                cell[0] += total
+                cell[1] += count
+        result = []
+        for day in sorted(days):
+            values = {key: total / count for key, (total, count, *_) in days[day].items()}
+            row = {"day": day}
+            for region in self.FORECAST_REGIONS:
+                picked = [v for key, v in values.items() if region == "Cả nước" or land[key] == region]
+                row[region] = {"co_tb": fmean(picked) if picked else None, "so_o": len(picked)}
+            result.append(row)
+        return result
+
+    def forecast(self):
+        evaluation_path = self.data / "du_bao_danh_gia.json"
+        evaluation = clean(json.loads(evaluation_path.read_text(encoding="utf-8-sig"))) if evaluation_path.is_file() else None
+        runs = self.forecast_runs()
+        latest = self.forecast_file(runs[-1]) if runs else None
+        checks_path = self.nrt_dir() / "du_bao_doi_chieu.json"
+        try:
+            checks = clean(json.loads(checks_path.read_text(encoding="utf-8-sig"))) if checks_path.is_file() else []
+        except json.JSONDecodeError:
+            checks = []   # chay_nrt.py đang ghi lại tệp
+        run = None
+        if latest:
+            run = {key: latest[key] for key in ("chay_luc", "ngay_moc", "nguon")}
+            run["horizons"] = [{key: item[key] for key in ("h", "ngay_dich", "phuong_phap", "so_o_du_bao", "so_o_vuot_p95",
+                                                         "thieu_thoi_tiet", "vung", "danh_gia_test_2025")}
+                               for item in latest["tam"]]
+        tests = []
+        for item in (evaluation or {}).get("tam", []):
+            options = item["phuong_an"]
+            best = item["moc_tot_nhat"]
+            tests.append({"h": item["h"], "model": {k: options["hgb"][k] for k in ("rmse", "mae", "r2")},
+                          "best_baseline": best, "baseline": {k: options[best][k] for k in ("rmse", "mae", "r2")},
+                          "persistence": options["giu_co_gan_nhat"]["rmse"], "climatology": options["khi_hau_o_thang"]["rmse"],
+                          "no_weather": options["hgb_khong_thoi_tiet"]["rmse"], "improvement_pct": item["cai_thien_pct"],
+                          "test_rows": item["so_dong_test"], "p95": item.get("vuot_p95", {}).get("hgb")})
+        return {"available": bool(run), "evaluated": bool(tests), "run": run, "runs": len(runs),
+                "tests": tests, "names": (evaluation or {}).get("ten_phuong_an", {}),
+                "observed": self.observed_regions(), "checks": sorted(checks, key=lambda row: (row["ngay_dich"], row["chay_luc"]), reverse=True)}
+
+    def forecast_map(self, horizon):
+        runs = self.forecast_runs()
+        latest = self.forecast_file(runs[-1]) if runs else None
+        if not latest:
+            return {"cells": [], "marks": [], "fires": [], "fire_count": 0, "day": None}
+        item = next((entry for entry in latest["tam"] if entry["h"] == horizon), None)
+        if not item:
+            raise ValueError("Không có tầm dự báo này.")
+        cells, marks = [], []
+        for (iy, ix), value, threshold in zip(latest["o"], item["du_bao"], item["nguong"]):
+            if value is None:
+                continue
+            cells.append([iy, ix, value, None, threshold])
+            if threshold is not None and value > threshold:
+                marks.append([iy, ix])
+        return {"cells": cells, "marks": marks, "fires": [], "fire_count": 0, "day": item["ngay_dich"], "h": horizon}
+
     def first_summary(self, *names):
         for name in names:
             path = self.summary_path(name)

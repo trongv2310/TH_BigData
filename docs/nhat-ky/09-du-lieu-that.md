@@ -71,6 +71,10 @@ Chép từ `python pipeline/tools/ghi_so_do.py xem --giai-doan 09`. Lần chạy
 Trễ NASA theo từng granule: 42,1 / 58,9 phút (16/12), 41,9 / 43,3 phút (17/12); granule 15/12 (quỹ đạo 47526) giao khung VN theo CMR nhưng không có điểm nào trong khung chữ nhật.
 Trễ hệ thống chưa có: cả hai lượt đều là nạp bù (file đã nằm trên NASA trước khi bật producer). Lượt nhận trực tiếp đầu tiên dự kiến là quỹ đạo 47568 ngày 18/12.
 
+**Lượt 18/12 (quỹ đạo 47568) trễ ở phía NASA.** Producer chạy liên tục từ 10:33 18/12, hỏi CMR mỗi 10 phút, không lỗi (`loi_cuoi` rỗng).
+Lượt này dự kiến chụp khoảng 12:49 và có trên NASA khoảng 13:35–13:55, nhưng lúc 14:45 (điều phối kiểm trên CMR) và 14:44 (lần hỏi của producer, kiểm lại 14:49)
+CMR chưa có granule NRTI nào của quỹ đạo 47568; granule mới nhất là quỹ đạo 47567, không qua Việt Nam. Vì vậy vẫn chưa đo được trễ hệ thống của một lượt nhận trực tiếp.
+
 **Đối chứng NRTI và OFFL** (thí nghiệm `nrti_vs_offl`, quỹ đạo 47483 ngày 12/12, 6.638 ô có CO qa > 0,5 ở cả hai bản):
 
 | Chỉ số | NRTI | OFFL |
@@ -96,7 +100,7 @@ Thẻ trên cùng là lượt bay gần nhất (giờ chụp thật), bản đ�
 |---|---|---|---|
 | Trễ NASA 45–65 phút | 42,6 và 50,5 phút (granule 41,9–58,9) | Đạt | thấp hơn cận dưới chút ít: lần này đo từ lúc chụp xong phần VN tới khi CMR ghi nhận |
 | Trễ xử lý < 1 phút | 39,4 và 42,8 s | Đạt | phần lớn là tải file (15–30 s/granule) |
-| Trễ hệ thống < 12 phút | chưa đo | Chưa | cần một lượt bay nhận trực tiếp (18/12 khoảng 13:35–13:55) |
+| Trễ hệ thống < 12 phút | chưa đo | Chưa | lượt 18/12 (quỹ đạo 47568) tới 14:49 NASA vẫn chưa phát (trễ phía NASA, xem (c)); lượt nhận trực tiếp kế tiếp: 19/12 |
 | ~5% ô đất liền vượt P95 | 30,4% và 31,4% (16–17/12); 14% (12/12) | Không | không do nguồn: NRTI và OFFL cùng quỹ đạo khớp r = 0,999. Cột CO tháng 12/2026 cao hơn tháng 12 của 2024–2025 mà ngưỡng được tính |
 | NRTI lệch OFFL < 1% | −0,09% | Đạt | |
 | `bat_that` ~2,5 phút | 147,1 s | Đạt | |

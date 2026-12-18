@@ -73,6 +73,12 @@ Trên app: màn "Gần thời gian thực", chọn **Dữ liệu thật** ở g�
 bản đồ là cột CO lượt bay đó, viền đỏ là ô đất liền vượt ngưỡng P95, chấm vàng là điểm cháy FIRMS 24 giờ qua.
 Khi chưa có lượt mới, dòng "Lượt kế tiếp (ước tính)" cho biết giờ chụp và giờ có trên NASA dự kiến.
 
+**Dự báo 1–3 ngày** (GĐ10, QD-012): `bat_that` bật thêm vòng `pipeline/du_bao/tu_dong.sh`, cứ 5 phút kiểm tra, có lượt bay mới (và consumer đã ghi xong
+90 giây) thì chạy `pipeline/du_bao/chay_nrt.py`: lấy CO thật mới nhất, FIRMS 24 giờ, dự báo thời tiết Open-Meteo, ghi dự báo từng ô cho 3 ngày tới vào
+`data/app/stream/nrt/du_bao/` (mỗi lần một file, không ghi đè) và `du_bao_lich_su.jsonl`. Log: `/tmp/co_vetinh_du_bao.log`. Cần Python Windows có scikit-learn
+(máy demo: Python 3.13; máy khác đặt `PY_DU_BAO=/mnt/c/.../python.exe` trước `bat_that`, không có thì bỏ qua dự báo, streaming vẫn chạy).
+Chạy tay (PowerShell): `py -3.13 pipeline/du_bao/chay_nrt.py` (~8 s). Trên app: màn **Dự báo 1–3 ngày**, nút Ngày mai / +2 ngày / +3 ngày.
+
 ### 3b. Phát lại 03/2025 (dự phòng, ~35 giây khi cụm đã bật; ~1,7 phút nếu chưa bật)
 
 Dùng khi mạng hoặc NASA có sự cố, hoặc khi cần cho thấy luồng dày (1.000 bản ghi/giây).
@@ -102,7 +108,8 @@ Trong PowerShell, tại thư mục đồ án:
 powershell -ExecutionPolicy Bypass -File .\app\chay.ps1
 ```
 
-Mở http://127.0.0.1:8765 (QA đo: app lên sau 2,8 s). Màn "Gần thời gian thực" tự đọc cảnh báo mới mỗi 10 giây. Tắt app: Ctrl+C trong cửa sổ PowerShell đó.
+Mở http://127.0.0.1:8765 (QA đo: app lên sau 2,8 s). Màn "Gần thời gian thực" tự đọc cảnh báo mới mỗi 10 giây; màn "Dự báo 1–3 ngày" đọc lần
+chạy dự báo mới nhất khi mở (bấm lại mục menu để làm mới). Tắt app: Ctrl+C trong cửa sổ PowerShell đó.
 
 ## 5. Tắt hết (~25 giây)
 

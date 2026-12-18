@@ -16,6 +16,7 @@ Cập nhật: 2026-12-18. Bảo vệ: thứ 7 19/12/2026.
 | 07 | Dashboard `app/`: chạy bằng `app/chay.ps1` (http://127.0.0.1:8765), 8 màn, 11 test API + kiểm tra Playwright; đã sửa theo nghiệm thu QA | `docs/app.md` |
 | 08 | Word 46 trang, slide 28 trang (+ PDF), kịch bản thuyết trình, hướng dẫn chạy, phân công; ảnh minh chứng chạy thật 17/12; QD-009, QD-010; sửa lỗi đồng hồ WSL trên dashboard | `08-bao-cao-va-demo.md` |
 | 09 | Dữ liệu thật: producer hỏi NASA CMR mỗi 10 phút, tải Sentinel-5P NRTI, nạp bù 3 ngày; FIRMS 24 giờ; consumer tách trễ NASA / trễ hệ thống, gom ô theo lượt bay; dashboard chọn Dữ liệu thật / Phát lại; lượt 16–17/12: trễ NASA 43–51 phút, trễ xử lý ~40 s, ~30% ô đất liền vượt P95; NRTI khớp OFFL (r = 0,999); QD-011 | `09-du-lieu-that.md` |
+| 10 | Dự báo cột CO 1–3 ngày (HistGradientBoosting mỗi tầm, đọc bản xuất batch, train 2024 / test 2025): RMSE thấp hơn mốc tốt nhất 13,4% / 4,4% / 2,2% (ngày mai / +2 / +3 ngày); chạy trên dữ liệu thật sau mỗi lượt bay (`pipeline/du_bao/`), màn dashboard "Dự báo 1–3 ngày"; QD-012 | `10-du-bao.md` |
 
 ### Chạy lại toàn bộ (11/12, 04:26–04:54)
 
@@ -45,6 +46,7 @@ Trang tổng hợp cho người xem: `docs/tong-hop.html`.
 - Bật / tắt cụm: `bash pipeline/infra/bat.sh` / `bash pipeline/infra/tat.sh` (cụm đang **tắt**).
 - Demo streaming: `bash pipeline/infra/demo_stream.sh bat_that|bat|trang_thai|tat` (`bat_that` = dữ liệu thật NASA, `bat` = phát lại 03/2025, dự phòng).
 - Tổng kết dữ liệu thật theo lượt bay: `python pipeline/tools/tong_ket_nrt.py [--ghi-so-do]`.
+- Dự báo 1–3 ngày (PowerShell): huấn luyện `py -3.13 pipeline/du_bao/huan_luyen.py` (93 s); chạy trên dữ liệu thật `py -3.13 pipeline/du_bao/chay_nrt.py` (~8 s; `bat_that` tự gọi sau mỗi lượt bay).
 - Xuất lại dữ liệu cho app: `bash pipeline/infra/spark_nop.sh pipeline/jobs/xuat_cho_app.py`.
 - Trang tổng hợp (Windows): `python pipeline/tools/xuat_trang_tong_hop.py`.
 
@@ -52,11 +54,15 @@ Trang tổng hợp cho người xem: `docs/tong-hop.html`.
 
 - Ổ F: lúc 02:00 còn ~16 GB (pagefile đã co sau khi máy khởi động lại). Khi chạy Spark nặng, Windows có thể nới pagefile lên ~19 GB.
 - Kết quả học máy khiêm tốn (GBT chỉ hơn mốc khí hậu 1,3%; ô vượt P95 có cháy gần 48% so với 43%): đã ghi trung thực, nên trình bày như phát hiện.
+- Dự báo (GĐ10): độ tin cậy giảm nhanh theo tầm (+3 ngày chỉ hơn mốc 2,2%); thời tiết lúc huấn luyện là số đo nên số test lạc quan tới ~4% ở +3 ngày;
+  dự báo ô vượt P95 chỉ trúng 1,5–3,1% → bản đồ vượt ngưỡng của dự báo là tín hiệu tham khảo. Chạy cần Python 3.13 (có scikit-learn) trên máy demo.
 - Streaming có hai chế độ (QD-011): dữ liệu thật (chính) và phát lại 03/2025 (dự phòng). Lượt bay qua VN mỗi ngày chụp khoảng 12:45–14:30, có trên NASA sau 45–60 phút;
-  ngày 18/12 dự kiến quỹ đạo 47568 chụp khoảng 12:49, có trên NASA khoảng 13:32–13:40. Buổi bảo vệ 19/12: bật `bat_that` trước để nạp bù.
+  ngày 18/12 quỹ đạo 47568 chụp khoảng 12:49 nhưng tới 14:49 NASA chưa phát. Buổi bảo vệ 19/12: bật `bat_that` trước để nạp bù.
 - Ngưỡng P95 tính từ 2024–2025; tháng 12/2026 có ~30% ô đất liền vượt (16–17/12). Không do lệch nguồn (NRTI khớp OFFL); khi trình bày nói rõ.
 - Từ 11/12 05:00 consumer chỉ cảnh báo ô có ≥ 50% đất liền VN (trước đó 74,9% cảnh báo rơi ra biển, nước láng giềng); demo cũ chuyển vào `data/app/stream/cu/`.
 
 ## Việc tiếp theo
 
-1. Để producer dữ liệu thật chạy qua 14:30 ngày 18/12 để có lượt bay nhận trực tiếp (đo trễ hệ thống), rồi `python pipeline/tools/tong_ket_nrt.py --ghi-so-do`.
+1. Lượt bay 18/12 (quỹ đạo 47568) tới 14:49 NASA vẫn chưa phát (nhật ký 09 (c)). Khi lượt vào `granule.jsonl`: `python pipeline/tools/tong_ket_nrt.py --ghi-so-do`
+   để ghi trễ hệ thống; vòng dự báo tự chạy lại và bảng "Dự báo so với thực tế" so được dự báo phát lúc 12:38 cho 18/12.
+2. Buổi bảo vệ 19/12: bật `bat_that` (kèm dự báo tự động); sau ~14:00 lượt 19/12 về thì so được dự báo phát 18/12 14:47 cho 19/12.

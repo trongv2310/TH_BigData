@@ -128,6 +128,17 @@ METRIC_TERMS = {
     "lech_trung_vi": ("Lệch trung vị", "Trung vị của chênh lệch tương đối giữa hai bản theo từng ô."),
     "tuong_quan": ("Tương quan", "Hệ số tương quan Pearson giữa hai bản theo từng ô."),
     "vuot_p95": ("Số ô vượt P95", "Số ô đất liền Việt Nam có cột CO trên ngưỡng P95 ô–tháng."),
+    "cai_thien_so_moc_tot_nhat": ("Hơn mốc tốt nhất", "Phần trăm RMSE giảm so với mốc tốt nhất của cùng tầm."),
+    "he_so_tron": ("Hệ số k của mốc trộn", "Dự báo = khí hậu ô–tháng + k × độ lệch hôm nay; k bình phương tối thiểu trên 2024."),
+    "so_dong_train": ("Số dòng train", "Số ô–ngày dùng để huấn luyện."),
+    "so_dong_test": ("Số dòng test", "Số ô–ngày dùng để kiểm tra."),
+    "ti_le_co_co_gan": ("Tỷ lệ có CO gần nhất", "Phần dòng test có số đo CO của ô trong 3 ngày trước mốc."),
+    "vuot_p95_bat_duoc": ("Ô vượt P95 dự báo trúng", "Trong các ô–ngày thật sự vượt P95, phần được dự báo vượt."),
+    "vuot_p95_dung": ("Dự báo vượt P95 đúng", "Trong các ô–ngày dự báo vượt P95, phần thật sự vượt."),
+    "rmse_trung_binh_vung": ("RMSE trung bình vùng", "RMSE của cột CO trung bình vùng theo ngày."),
+    "thoi_gian_dung_dac_trung": ("Thời gian dựng đặc trưng", "Đọc bản xuất o_ngay, dựng lưới ngày × ô và các đặc trưng."),
+    "co_tb_ca_nuoc_du_bao": ("Cột CO cả nước dự báo", "Trung bình dự báo trên ô ≥ 50% đất liền VN."),
+    "so_o_vuot_p95": ("Số ô dự báo vượt P95", "Số ô đất liền VN có dự báo trên ngưỡng P95 ô–tháng."),
 }
 
 OPTION_TERMS = {
@@ -171,6 +182,10 @@ OPTION_TERMS = {
     "khi_hau_o_thang": ("Baseline ô–tháng", "Dùng trung bình khí hậu theo từng ô và tháng."),
     "linear_regression": ("Hồi quy tuyến tính", "Mô hình hồi quy tuyến tính trên các đặc trưng đầu vào."),
     "gbt": ("GBT", "Hồi quy bằng cây tăng cường gradient."),
+    "giu_co_gan_nhat": ("Giữ CO gần nhất", "Mốc: dự báo bằng cột CO đo gần nhất của ô (trong 3 ngày)."),
+    "tron_khi_hau_do_lech": ("Khí hậu + k × độ lệch", "Mốc: khí hậu ô–tháng cộng một phần độ lệch hôm nay."),
+    "hgb": ("HistGradientBoosting", "Mô hình dự báo của GĐ10, mỗi tầm một mô hình."),
+    "hgb_khong_thoi_tiet": ("HistGradientBoosting, bỏ thời tiết", "Đối chứng: cùng mô hình nhưng không có thời tiết ngày đích."),
     "binh_thuong": ("Trong ngưỡng", "Quan trắc có cột CO trong ngưỡng lịch sử."),
     "vuot_nguong": ("Vượt ngưỡng", "Quan trắc có cột CO vượt ngưỡng lịch sử."),
     "kmeans": ("K-Means", "Phân cụm K-Means."),

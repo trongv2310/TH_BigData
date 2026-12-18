@@ -98,6 +98,15 @@ def create_app(sources=None):
             raise HTTPException(422, "Lượt bay hoặc ngày không hợp lệ.") from error
         return result(source.nrt_map, int(orbit) if orbit else None, day or None, fires in {"true", "1"})
 
+    def forecast(request):
+        return result(source.forecast)
+
+    def forecast_map(request):
+        horizon = request.query_params.get("h", "1")
+        if horizon not in {"1", "2", "3"}:
+            raise HTTPException(422, "Tầm dự báo chỉ nhận 1, 2 hoặc 3 ngày.")
+        return result(source.forecast_map, int(horizon))
+
     def metric_catalog(request):
         return result(source.metric_catalog)
 
@@ -148,6 +157,8 @@ def create_app(sources=None):
         Route("/api/analysis/ml/anomalies", anomalies),
         Route("/api/stream/nrt", nrt),
         Route("/api/stream/nrt/map", nrt_map),
+        Route("/api/forecast", forecast),
+        Route("/api/forecast/map", forecast_map),
         Route("/api/metrics/catalog", metric_catalog),
         Route("/api/metrics/rows", metric_rows),
         Route("/api/journal", journal),

@@ -16,6 +16,7 @@ PAGES = {
     "phan-tich": ("Phân tích & ML", ".card"),
     "streaming": ("Gần thời gian thực", "#refresh-stream"),
     "streaming-that": ("Gần thời gian thực", "#refresh-stream"),
+    "du-bao": ("Dự báo cột CO", "#forecast-body"),
     "he-thong": ("Hệ thống Big Data", "#metric-grid table"),
     "nhat-ky": ("Nhật ký", ".journal-body"),
 }
@@ -279,6 +280,18 @@ def run(base, selected_pages, live_stream=False, suffix="", output=None):
                             expect(page.locator('#nrt-map canvas[data-ready="true"]')).to_be_visible()
                             expect(page.locator("main .kpi-value").first).not_to_have_text("—")
                             page.evaluate("window.scrollTo(0, 0)")
+                    if route == "du-bao" and page.locator("#forecast-map").count():
+                        expect(page.locator('#forecast-map canvas[data-ready="true"]')).to_be_visible()
+                        expect(page.locator("#du-bao-chart svg")).to_be_visible()
+                        page.get_by_role("button", name="+3 ngày", exact=True).click()
+                        expect(page.get_by_role("button", name="+3 ngày", exact=True)).to_have_attribute("aria-pressed", "true")
+                        expect(page.locator("main .kpi-foot").first).to_contain_text("Tầm 3 ngày")
+                        page.locator("#forecast-region").select_option("Hà Nội")
+                        expect(page.locator("#du-bao-chart svg")).to_be_visible()
+                        page.locator("#forecast-region").select_option("Cả nước")
+                        page.get_by_role("button", name="Ngày mai", exact=True).click()
+                        expect(page.locator('#forecast-map canvas[data-ready="true"]')).to_be_visible()
+                        page.evaluate("window.scrollTo(0, 0)")
                     if route == "ban-do":
                         expect(page.locator("#fire-key")).to_contain_text("điểm cháy")
                         page.locator("canvas").press("Enter")
@@ -302,7 +315,7 @@ def run(base, selected_pages, live_stream=False, suffix="", output=None):
                         page.keyboard.press("Escape")
                     screenshots.append(path)
                 expect(page.locator("html")).to_have_attribute("data-theme", theme)
-            if size == "desktop" and not set(selected_pages) <= {"streaming", "streaming-that"}:
+            if size == "desktop" and not set(selected_pages) <= {"streaming", "streaming-that", "du-bao"}:
                 interactions(page, base)
             page.close()
         browser.close()

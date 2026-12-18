@@ -1,6 +1,7 @@
 import {empty, heading, icon} from './ui.js';
 import {overview, coMap, trends, fire, ml, stream} from './science.js';
 import {metrics, journal} from './system.js';
+import {forecast} from './forecast.js';
 
 const pages = [
   ['tong-quan', 'Tổng quan', 'grid', overview, 'Quan trắc'],
@@ -9,6 +10,7 @@ const pages = [
   ['diem-chay', 'CO & điểm cháy', 'fire', fire],
   ['phan-tich', 'Phân tích & ML', 'nodes', ml],
   ['streaming', 'Gần thời gian thực', 'stream', stream, 'Vận hành'],
+  ['du-bao', 'Dự báo 1–3 ngày', 'calendar', forecast],
   ['he-thong', 'Hệ thống Big Data', 'stack', metrics],
   ['nhat-ky', 'Nhật ký', 'book', journal],
 ];

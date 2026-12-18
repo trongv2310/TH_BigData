@@ -217,7 +217,7 @@ export function attachMap(container, boundary, onCell, paintedColors = null) {
     if (!row) return;
     const rect = canvas.getBoundingClientRect();
     tip.innerHTML = paintedColors ? '<strong>Cụm ' + number(row[2]) + '</strong>' :
-      '<strong>' + number(row[2], 5) + ' mol/m²</strong><small>' + number(row[3]) + ' điểm ảnh' +
+      '<strong>' + number(row[2], 5) + ' mol/m²</strong><small>' + (row[3] == null ? 'dự báo' : number(row[3]) + ' điểm ảnh') +
       (row[4] ? ' · P95 ' + number(row[4], 5) + (row[2] > row[4] ? ' · vượt ' + number(100 * (row[2] / row[4] - 1), 1) + '%' : '') : '') +
       '</small>';
     tip.style.left = Math.max(4, Math.min(rect.width - tip.offsetWidth - 4, event.clientX - rect.left + 11)) + 'px';
