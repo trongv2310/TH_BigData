@@ -580,7 +580,7 @@ class Sources:
         return {"cells": cells, "marks": marks, "fires": fires, "fire_count": len(fires),
                 "orbit": orbit, "day": day}
 
-    # ---- Dự báo 1–3 ngày (GĐ10): pipeline/du_bao/chay_nrt.py ghi vào data/app/stream/nrt/ ----
+    # ---- Dự báo cột CO N ngày (GĐ10): pipeline/du_bao/chay_nrt.py ghi vào data/app/stream/nrt/ ----
     FORECAST_REGIONS = ("Cả nước", "Tây Bắc", "Hà Nội", "TP.HCM", "ĐBSCL")
 
     def land_regions(self):
@@ -642,8 +642,19 @@ class Sources:
             run["horizons"] = [{key: item[key] for key in ("h", "ngay_dich", "phuong_phap", "so_o_du_bao", "so_o_vuot_p95",
                                                          "thieu_thoi_tiet", "vung", "danh_gia_test_2025")}
                                for item in latest["tam"]]
+        chosen = (evaluation or {}).get("chon_tam")
+        horizons = chosen["tam_dat"] if chosen else [item["h"] for item in (evaluation or {}).get("tam", [])]
+        choice = None
+        if chosen:
+            choice = {"N": chosen["N"], "horizons": horizons, "acc_threshold": chosen["nguong_acc"],
+                      "autocorrelation": [{"lag": row["tre"], "r": row["r"]} for row in chosen["tu_tuong_quan"]],
+                      "by_h": [{"h": row["h"], "acc": row["acc"], "acc_ci": row["acc_ci"], "acc_persistence": row["acc_giu_co_gan_nhat"],
+                                "ss": row["ss"], "ss_ci": row["ss_ci"], "rmse": row["rmse"],
+                                "passed": row["dat_acc"] and row["dat_ss"]} for row in chosen["theo_h"]]}
         tests = []
         for item in (evaluation or {}).get("tam", []):
+            if item["h"] not in horizons:
+                continue
             options = item["phuong_an"]
             best = item["moc_tot_nhat"]
             tests.append({"h": item["h"], "model": {k: options["hgb"][k] for k in ("rmse", "mae", "r2")},
@@ -652,7 +663,7 @@ class Sources:
                           "no_weather": options["hgb_khong_thoi_tiet"]["rmse"], "improvement_pct": item["cai_thien_pct"],
                           "test_rows": item["so_dong_test"], "p95": item.get("vuot_p95", {}).get("hgb")})
         return {"available": bool(run), "evaluated": bool(tests), "run": run, "runs": len(runs),
-                "tests": tests, "names": (evaluation or {}).get("ten_phuong_an", {}),
+                "tests": tests, "choice": choice, "names": (evaluation or {}).get("ten_phuong_an", {}),
                 "observed": self.observed_regions(), "checks": sorted(checks, key=lambda row: (row["ngay_dich"], row["chay_luc"]), reverse=True)}
 
     def forecast_map(self, horizon):

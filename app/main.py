@@ -20,6 +20,15 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 logger = logging.getLogger(__name__)
 
 
+class FreshStaticFiles(StaticFiles):
+    """Tệp tĩnh của app: trình duyệt luôn hỏi lại máy chủ (ETag vẫn cho trả 304), để không giữ app.js cũ sau khi sửa."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app(sources=None):
     source = sources or Sources(PROJECT)
 
@@ -140,7 +149,7 @@ def create_app(sources=None):
         return FileResponse(path)
 
     def home(request):
-        return FileResponse(APP / "web" / "index.html")
+        return FileResponse(APP / "web" / "index.html", headers={"Cache-Control": "no-cache"})
 
     def http_error(request, error):
         return JSONResponse({"detail": error.detail}, status_code=error.status_code)
@@ -164,7 +173,7 @@ def create_app(sources=None):
         Route("/api/journal", journal),
         Route("/api/journal/{group}/{name}", journal_page),
         Route("/media/{group}/{name}", media),
-        Mount("/assets", StaticFiles(directory=APP / "web")),
+        Mount("/assets", FreshStaticFiles(directory=APP / "web")),
     ], exception_handlers={HTTPException: http_error})
 
 

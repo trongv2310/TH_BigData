@@ -16,7 +16,7 @@ Cập nhật: 2026-12-18. Bảo vệ: thứ 7 19/12/2026.
 | 07 | Dashboard `app/`: chạy bằng `app/chay.ps1` (http://127.0.0.1:8765), 8 màn, 11 test API + kiểm tra Playwright; đã sửa theo nghiệm thu QA | `docs/app.md` |
 | 08 | Word 46 trang, slide 28 trang (+ PDF), kịch bản thuyết trình, hướng dẫn chạy, phân công; ảnh minh chứng chạy thật 17/12; QD-009, QD-010; sửa lỗi đồng hồ WSL trên dashboard | `08-bao-cao-va-demo.md` |
 | 09 | Dữ liệu thật: producer hỏi NASA CMR mỗi 10 phút, tải Sentinel-5P NRTI, nạp bù 3 ngày; FIRMS 24 giờ; consumer tách trễ NASA / trễ hệ thống, gom ô theo lượt bay; dashboard chọn Dữ liệu thật / Phát lại; lượt 16–17/12: trễ NASA 43–51 phút, trễ xử lý ~40 s, ~30% ô đất liền vượt P95; NRTI khớp OFFL (r = 0,999); lượt nhận trực tiếp 18/12: trễ hệ thống 132 phút do phía NASA (hệ thống 51 s); QD-011 | `09-du-lieu-that.md` |
-| 10 | Dự báo cột CO 1–3 ngày (HistGradientBoosting mỗi tầm, đọc bản xuất batch, train 2024 / test 2025): RMSE thấp hơn mốc tốt nhất 13,4% / 4,4% / 2,2% (ngày mai / +2 / +3 ngày); chạy trên dữ liệu thật sau mỗi lượt bay (`pipeline/du_bao/`), màn dashboard "Dự báo 1–3 ngày"; QD-012 | `10-du-bao.md` |
+| 10 | Dự báo cột CO (HistGradientBoosting, đọc bản xuất batch, train 2024 / test 2025). Tầm chọn bằng tiêu chí đặt trước (ACC ≥ 0,6 và cận dưới CI 95% của skill score > 0, bootstrap theo ngày), đánh giá 1–7 ngày: **N = 1** (ngày mai ACC 0,653, SS 0,250 [0,205; 0,290]; +2 ngày ACC 0,502). Chạy trên dữ liệu thật sau mỗi lượt bay (`pipeline/du_bao/`), màn dashboard "Dự báo" có khối "Vì sao 1 ngày"; QD-012 | `10-du-bao.md` |
 
 ### Chạy lại toàn bộ (11/12, 04:26–04:54)
 
@@ -46,7 +46,7 @@ Trang tổng hợp cho người xem: `docs/tong-hop.html`.
 - Bật / tắt cụm: `bash pipeline/infra/bat.sh` / `bash pipeline/infra/tat.sh` (cụm đang **tắt**).
 - Demo streaming: `bash pipeline/infra/demo_stream.sh bat_that|bat|trang_thai|tat` (`bat_that` = dữ liệu thật NASA, `bat` = phát lại 03/2025, dự phòng).
 - Tổng kết dữ liệu thật theo lượt bay: `python pipeline/tools/tong_ket_nrt.py [--ghi-so-do]`.
-- Dự báo 1–3 ngày (PowerShell): huấn luyện `py -3.13 pipeline/du_bao/huan_luyen.py` (93 s); chạy trên dữ liệu thật `py -3.13 pipeline/du_bao/chay_nrt.py` (~8 s; `bat_that` tự gọi sau mỗi lượt bay).
+- Dự báo (PowerShell): huấn luyện, đánh giá 1–7 ngày và chọn tầm `py -3.13 pipeline/du_bao/huan_luyen.py` (~4 phút); hình căn cứ `python pipeline/tools/ve_ket_qua_10.py`; chạy trên dữ liệu thật `py -3.13 pipeline/du_bao/chay_nrt.py` (~8 s; `bat_that` tự gọi sau mỗi lượt bay).
 - Xuất lại dữ liệu cho app: `bash pipeline/infra/spark_nop.sh pipeline/jobs/xuat_cho_app.py`.
 - Trang tổng hợp (Windows): `python pipeline/tools/xuat_trang_tong_hop.py`.
 
@@ -54,7 +54,8 @@ Trang tổng hợp cho người xem: `docs/tong-hop.html`.
 
 - Ổ F: lúc 02:00 còn ~16 GB (pagefile đã co sau khi máy khởi động lại). Khi chạy Spark nặng, Windows có thể nới pagefile lên ~19 GB.
 - Kết quả học máy khiêm tốn (GBT chỉ hơn mốc khí hậu 1,3%; ô vượt P95 có cháy gần 48% so với 43%): đã ghi trung thực, nên trình bày như phát hiện.
-- Dự báo (GĐ10): độ tin cậy giảm nhanh theo tầm (+3 ngày chỉ hơn mốc 2,2%); thời tiết lúc huấn luyện là số đo nên số test lạc quan tới ~4% ở +3 ngày;
+- Dự báo (GĐ10): chỉ dự báo ngày mai vì chỉ tầm này qua tiêu chí (câu trả lời mẫu ở QD-012). Ngưỡng ACC 0,6 là quy ước ECMWF, chưa trích được nguyên văn
+  tài liệu gốc (trang ECMWF không tải được 18/12), khi trình bày nói "quy ước thông dụng". Thời tiết lúc huấn luyện là số đo nên số test lạc quan (~1,5% ở ngày mai);
   dự báo ô vượt P95 chỉ trúng 1,5–3,1% → bản đồ vượt ngưỡng của dự báo là tín hiệu tham khảo. Chạy cần Python 3.13 (có scikit-learn) trên máy demo.
 - Streaming có hai chế độ (QD-011): dữ liệu thật (chính) và phát lại 03/2025 (dự phòng). Lượt bay qua VN mỗi ngày chụp khoảng 12:45–14:30, có trên NASA sau 45–60 phút;
   lượt 18/12 (quỹ đạo 47568) chụp 12:53 nhưng NASA tới sau 14:44 mới cho tìm thấy, tải được 15:48. Buổi bảo vệ 19/12: bật `bat_that` trước để nạp bù.
@@ -65,4 +66,4 @@ Trang tổng hợp cho người xem: `docs/tong-hop.html`.
 
 1. Lượt 18/12 (quỹ đạo 47568) đã nhận trực tiếp lúc 15:48 (mới 1 granule): trễ hệ thống 132 phút, gần hết là chờ phía NASA (CMR chưa trả về tới sau 14:44,
    GES DISC lỗi 502); phần của hệ thống 51 s. Dự báo phát 12:38 cho 18/12: RMSE 0,00427 trên 439 ô (giữ CO gần nhất 0,00611).
-2. Buổi bảo vệ 19/12: bật `bat_that` (kèm dự báo tự động); sau ~14:00 lượt 19/12 về thì so được dự báo phát 18/12 14:47 cho 19/12.
+2. Buổi bảo vệ 19/12: bật `bat_that` (kèm dự báo tự động); sau ~14:00 lượt 19/12 về thì so được dự báo phát 18/12 cho 19/12.

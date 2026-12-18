@@ -772,27 +772,21 @@ def s_hoi_quy():
 
 
 def s_du_bao():
-    sl = B.slide_moi("Dự báo cột CO 1–3 ngày: hơn mốc, giảm dần theo tầm", "T", 50,
-                     "Mô hình GĐ05 chỉ ước lượng CO cùng ngày nên chưa dự báo được. Nhóm làm thêm dự báo cho ngày mai, hai và ba ngày tới: "
-                     "mỗi tầm một mô hình HistGradientBoosting, chỉ dùng thứ đã biết hôm nay: CO đo gần nhất của ô và độ lệch so với khí "
-                     "hậu, độ lệch vùng quanh, điểm cháy hôm nay, mùa và thời tiết dự báo. Train 2024, test cả năm 2025, so với ba mốc. "
-                     "Ngày mai sai số thấp hơn mốc tốt nhất 13,4 phần trăm, hai ngày 4,4, ba ngày chỉ còn 2,2 phần trăm, nên độ tin cậy "
-                     "giảm rõ theo tầm. Mô hình cũng kéo về mức trung bình nên chỉ bắt được vài phần trăm ô thật sự vượt P95. "
-                     "Dự báo chạy lại sau mỗi lượt bay thật; hôm nay mốc 18/12 cho ra 19, 20 và 21/12.")
-    hang = [["Tầm (test 2025)", "Mô hình", "Mốc tốt nhất*", "Giữ CO gần nhất", "Hơn mốc"],
-            ["Ngày mai", "0,00492", "0,00568", "0,00588", "13,4%"],
-            ["+2 ngày", "0,00585", "0,00612", "0,00638", "4,4%"],
-            ["+3 ngày", "0,00624", "0,00638", "0,00674", "2,2%"]]
-    bang(sl, 0.8, 2.6, 10.0, [2.6, 1.8, 2.1, 2.0, 1.5], hang, 17, 0.62, to_hang={1: "DCEAF7"},
-         canh_cot=[PP_ALIGN.LEFT] + [PP_ALIGN.CENTER] * 4)
-    chu(sl, 0.8, 5.15, 10.0, 0.75, "RMSE mol/m², 443.412 ô–ngày 2025. *Khí hậu ô–tháng + k × độ lệch hôm nay; khí hậu ô–tháng đơn thuần 0,00708.",
-        13, CHU_PHU)
-    o_so(sl, 0.8, 6.0, 4.8, 1.75, "−13,4% → −2,2%", "RMSE so với mốc tốt nhất, ngày mai → +3 ngày", co_so=24)
-    o_so(sl, 6.0, 6.0, 4.8, 1.75, "1,5–3,1%", "ô–ngày thật sự vượt P95 được dự báo trúng: tín hiệu tham khảo", co_so=24,
-         mau_so=CAM, thanh=CAM)
-    anh(sl, MC / "app-du-bao.png", 11.2, 2.6, 8.0, 5.15)
-    chu_thich(sl, 11.2, 7.8, 8.0, "Dashboard → Dự báo 1–3 ngày (chụp 18/12/2026).")
-    ghi_chu_cam(sl, 0.8, 8.2, 18.4, 1.4, "Chạy thật mốc 18/12 (QD-012): ", DU_BAO_THAT, 16)
+    sl = B.slide_moi("Dự báo cột CO: chọn tầm bằng ACC ≥ 0,6, ra ngày mai", "T", 55,
+                     "Mô hình GĐ05 chỉ ước lượng CO cùng ngày nên chưa dự báo được. Nhóm làm thêm dự báo từng ô: mỗi tầm một mô hình "
+                     "HistGradientBoosting, chỉ dùng thứ đã biết hôm nay, train 2024, test cả năm 2025. Dự báo bao nhiêu ngày thì nhóm không đặt tay: "
+                     "trước khi chạy, nhóm đặt tiêu chí là một tầm chỉ được giữ nếu tương quan độ lệch ACC từ 0,6 trở lên, mốc ECMWF dùng cho tầm dự báo "
+                     "còn kỹ năng, và chắc chắn hơn mốc tốt nhất, tức cận dưới khoảng tin cậy 95 phần trăm của skill score lớn hơn 0. Thử từ 1 tới 7 ngày: "
+                     "ngày mai ACC 0,65, skill score 0,25; sang ngày thứ hai ACC chỉ còn 0,50, dưới ngưỡng; từ ngày thứ năm mô hình thua cả khí hậu. "
+                     "Nên hệ thống chỉ dự báo ngày mai. Dự báo chạy lại sau mỗi lượt bay thật.")
+    anh(sl, HINH / "10-tam-du-bao.png", 0.8, 2.55, 10.0, 3.75)
+    chu_thich(sl, 0.8, 6.3, 10.0, "Test 2025, 443.412 ô–ngày; nền xanh = tầm đạt cả hai tiêu chí. Hình: docs/hinh/10-tam-du-bao.png.")
+    o_so(sl, 0.8, 6.75, 3.2, 1.35, "ACC 0,65", "ngày mai (CI 0,61–0,69); +2 ngày 0,50", co_so=22, co_mt=13)
+    o_so(sl, 4.2, 6.75, 3.2, 1.35, "SS 0,25", "so với mốc tốt nhất (CI 0,21–0,29)", co_so=22, co_mt=13)
+    o_so(sl, 7.6, 6.75, 3.2, 1.35, "1,5–3,1%", "ô–ngày vượt P95 được dự báo trúng", co_so=22, co_mt=13, mau_so=CAM, thanh=CAM)
+    anh(sl, MC / "app-du-bao.png", 11.2, 2.55, 8.0, 5.15)
+    chu_thich(sl, 11.2, 7.75, 8.0, "Dashboard → Dự báo, khối \"Vì sao 1 ngày\" (chụp 18/12/2026).")
+    ghi_chu_cam(sl, 0.8, 8.3, 18.4, 1.3, "Chạy thật mốc 18/12 (QD-012): ", DU_BAO_THAT, 16)
     return sl
 
 
@@ -851,7 +845,7 @@ def s_so_do_stream():
 def s_dashboard():
     sl = B.slide_moi("Dashboard: 9 màn, đọc thẳng kết quả Spark", "S", 40,
                      "Dashboard viết bằng Starlette và JavaScript thuần, đọc thẳng các bảng Parquet mà Spark xuất ra và file số đo. Có chín "
-                     "màn: tổng quan, bản đồ CO, xu hướng, CO và điểm cháy, phân tích và học máy, gần thời gian thực, dự báo 1–3 ngày, "
+                     "màn: tổng quan, bản đồ CO, xu hướng, CO và điểm cháy, phân tích và học máy, gần thời gian thực, dự báo ngày mai, "
                      "hệ thống Big Data và nhật ký. Bên trái là bản đồ lưới 0,1 độ, có Hoàng Sa và Trường Sa. Bên phải là màn gần thời gian thực ở chế độ dữ liệu "
                      "thật: giờ chụp của lượt bay gần nhất, bản đồ cột CO lượt bay đó, ô vượt ngưỡng viền đỏ, điểm cháy 24 giờ, độ trễ và giờ "
                      "dự kiến của lượt kế tiếp. Nút ở góc chuyển sang chế độ phát lại.")
@@ -907,14 +901,14 @@ def s_thay_doi():
 def s_han_che():
     sl = B.slide_moi("Hạn chế và hướng phát triển", "S", 45,
                      "Về hạn chế: ngưỡng P95 tính từ 2024–2025 nên tháng 12/2026 có khoảng 30 phần trăm ô vượt; cụm chạy trên một máy nên "
-                     "bốn DataNode chủ yếu minh hoạ cơ chế; thí nghiệm hiệu năng mới đo một lần mỗi cấu hình; học máy khiêm tốn, dự báo ba ngày chỉ hơn mốc 2,2 phần trăm; và mây che "
+                     "bốn DataNode chủ yếu minh hoạ cơ chế; thí nghiệm hiệu năng mới đo một lần mỗi cấu hình; học máy khiêm tốn, dự báo chỉ đạt tiêu chí cho ngày mai; và mây che "
                      "làm trung bình chỉ 44 phần trăm ô đất liền có dữ liệu mỗi ngày. Hướng phát triển gần nhất là ngưỡng cập nhật theo năm "
                      "và đưa dữ liệu thật vào batch hằng ngày; tiếp theo là điểm cháy qua API, điểm cháy vùng rộng hơn và một mô hình "
                      "riêng để báo trước ô vượt ngưỡng, cửa sổ theo thời gian quét và cụm nhiều máy thật.")
     hc = ["Ngưỡng P95 2024–2025: tháng 12/2026 ~30% ô đất liền vượt",
           "Cụm trên một máy: 4 DataNode minh hoạ nhân bản, chưa tăng tốc thật",
           "Thí nghiệm hiệu năng 1 lần mỗi cấu hình; chênh < 25% chưa kết luận",
-          "Học máy khiêm tốn: GBT cùng ngày −1,3%; dự báo +3 ngày chỉ hơn mốc 2,2%",
+          "Học máy khiêm tốn: GBT cùng ngày −1,3%; dự báo chỉ đạt tiêu chí cho ngày mai (+2 ngày ACC 0,50)",
           "Gộp theo micro-batch có thể chia đôi quỹ đạo (6 cảnh báo thừa)",
           "Mây che: TB 44,1% ô đất liền có CO mỗi ngày"]
     pt = ["Ngưỡng cập nhật theo năm; dữ liệu thật đã nhận đưa vào batch hằng ngày",
@@ -935,13 +929,13 @@ def s_han_che():
 def s_doi_chieu():
     sl = B.slide_moi("Đối chiếu tiêu chí môn và kết luận", "S", 40,
                      "Em xin tổng kết bằng sáu tiêu chí chấm của môn. Mỗi tiêu chí đều có minh chứng chạy thật: HDFS bốn DataNode và Spark "
-                     "trên YARN cho lưu trữ, xử lý phân tán; Spark SQL, tương quan, K-Means, GBT, P95, Structured Streaming và dự báo 1–3 ngày cho "
+                     "trên YARN cho lưu trữ, xử lý phân tán; Spark SQL, tương quan, K-Means, GBT, P95, Structured Streaming và dự báo ngày mai cho "
                      "mô hình xử lý; bản đồ, biểu đồ và dashboard cho trực quan. Ba câu hỏi ban đầu đều có câu trả lời bằng số, toàn bộ chạy lại được "
                      "bằng một lệnh, và mọi số trong báo cáo tra được về file số đo.")
     hang = [["Tiêu chí", "Điểm", "Minh chứng"],
             ["Tính ứng dụng", "1", "Cột CO thật trên VN 2 năm; cảnh báo ô vượt P95"],
             ["Lưu trữ, xử lý phân tán", "2", "HDFS 4 DataNode, nhân bản 2, Parquet; Spark on YARN"],
-            ["Mô hình xử lý", "2,5", "Spark SQL, tương quan, K-Means, GBT, P95, Streaming, dự báo 1–3 ngày"],
+            ["Mô hình xử lý", "2,5", "Spark SQL, tương quan, K-Means, GBT, P95, Streaming, dự báo ngày mai"],
             ["Trực quan hoá", "2,5", "43 hình từ số đo, bản đồ có HS–TS, dashboard 9 màn"],
             ["Trình bày báo cáo", "1", "Word, slide, demo; nhật ký 10 giai đoạn"],
             ["Phân công nhóm", "1", "Bảng phân công; nhật ký ghi người làm"]]
@@ -964,7 +958,7 @@ def s_demo():
                      "17/12 làm dự phòng.")
     chuoi_buoc(sl, [("server", "Bật", "demo_stream.sh bat_that: cụm, Kafka, consumer, producer thật (~2,5 phút)"),
                     ("send", "Trạng thái", "demo_stream.sh trang_thai: lượt bay thật, lượt kế tiếp"),
-                    ("dashboard", "Dashboard", "127.0.0.1:8765 → Gần thời gian thực → Dữ liệu thật; Dự báo 1–3 ngày"),
+                    ("dashboard", "Dashboard", "127.0.0.1:8765 → Gần thời gian thực → Dữ liệu thật; Dự báo"),
                     ("zap", "Spark UI", "8088/proxy/<application_id>/ → Structured Streaming"),
                     ("check", "Tắt", "demo_stream.sh tat; tat.sh (~25 s)")], 2.9, d=1.25, co_td=22, co_mt=17)
     ghi_chu_cam(sl, 0.8, 6.6, 18.4, 1.3, "Dự phòng: ",
@@ -980,11 +974,16 @@ def s_cam_on():
 
 
 # dự báo thật chạy trên dữ liệu NRTI (pipeline/du_bao/chay_nrt.py), số lấy từ nhật ký 10 mục (c)
-DU_BAO_THAT = ("dự báo 12:38 (trước lượt bay 12:53) cho 18/12: RMSE 0,00427 trên 439 ô, giữ CO gần nhất 0,00611. Lần 15:51 (có lượt 18/12) "
-               "cho cả nước 19/20/21/12: 0,0440 / 0,0438 / 0,0441 mol/m²; Hà Nội 0,0569 / 0,0556 / 0,0581.")
-DU_BAO_HOI_DAP = ("Trên test cả năm 2025, RMSE ngày mai 0,00492 mol/m², thấp hơn mốc tốt nhất 13,4%; +2 ngày hơn 4,4%; +3 ngày chỉ 2,2%, "
-                  "tức sau 2–3 ngày gần bằng mốc. Số test hơi lạc quan vì lúc test dùng thời tiết đo thay dự báo; bỏ hẳn thời tiết thì sai số "
-                  "chỉ tăng 0,9–3,8%, nên phần lạc quan không quá mức đó. Mô hình kéo về mức trung bình nên báo trước ô vượt P95 rất kém "
+DU_BAO_THAT = ("dự báo 12:38 (trước lượt bay 12:53) cho 18/12: RMSE 0,00427 trên 439 ô, giữ CO gần nhất 0,00611. Lần 20:24 (sau khi chọn tầm, "
+               "chỉ ngày mai) cho 19/12: cả nước 0,0437, Hà Nội 0,0563 mol/m²; 959/2.787 ô vượt P95.")
+DU_BAO_VI_SAO = ("Nhóm đặt tiêu chí trước khi chạy: một tầm chỉ giữ nếu ACC (tương quan giữa độ lệch dự báo và độ lệch thật so với khí hậu) "
+                 "từ 0,6 trở lên, mốc ECMWF dùng để đo tầm dự báo còn kỹ năng, và chắc chắn hơn mốc tốt nhất (cận dưới khoảng tin cậy 95% của "
+                 "skill score > 0, bootstrap theo ngày). Thử 1–7 ngày trên cả năm 2025: ngày mai ACC 0,65, SS 0,25 (0,21–0,29); +2 ngày ACC chỉ "
+                 "0,50 vì độ lệch CO tắt nhanh (tự tương quan 0,64 sau 1 ngày, 0,49 sau 3 ngày); từ +5 ngày mô hình thua cả khí hậu. Nên chỉ "
+                 "dự báo ngày mai (QD-012, hình 10-tam-du-bao).")
+DU_BAO_HOI_DAP = ("Trên test cả năm 2025, RMSE ngày mai 0,00492 mol/m², thấp hơn mốc tốt nhất 13,4%, ACC 0,65. "
+                  "Số test hơi lạc quan vì lúc test dùng thời tiết đo thay dự báo; bỏ hẳn thời tiết thì sai số ngày mai "
+                  "chỉ tăng 1,5%, nên phần lạc quan không quá mức đó. Mô hình kéo về mức trung bình nên báo trước ô vượt P95 rất kém "
                   "(trúng 1,5–3,1%). Mọi dự báo phát ra đều được lưu; lần kiểm đầu: dự báo phát 12:38 cho 18/12 có RMSE 0,00427 trên 439 ô "
                   "đo được, giữ CO gần nhất 0,00611; một ngày nên chỉ là một điểm kiểm tra (QD-012).")
 
@@ -1016,10 +1015,10 @@ DEMO = [
      "cột CO lượt bay đó, viền đỏ là ô đất liền vượt P95, chấm vàng là điểm cháy FIRMS 24 giờ; bảng cảnh báo; trễ NASA ~45 phút và trễ "
      "xử lý ~40 giây; dòng \"Lượt kế tiếp (ước tính)\". Đổi ô \"Lượt bay\" sang ngày trước. Nói rõ: tháng 12 năm nay ~30% ô vượt "
      "ngưỡng 2024–2025, bản gần thực khớp bản OFFL nên không phải lỗi nguồn."),
-    ("5. Dự báo 1–3 ngày", "30 s",
-     "Dashboard → Dự báo 1–3 ngày. Chỉ: ngày mốc và giờ chạy (tự chạy lại sau mỗi lượt bay thật), bản đồ ô dự báo vượt P95 của ngày mai; "
-     "bấm **+3 ngày** cho thấy bảng Độ tin cậy theo tầm: ngày mai hơn mốc 13,4%, +3 ngày chỉ 2,2%. Biểu đồ vùng: đường đo thật nối "
-     "sang 3 ngày dự báo. Bảng Dự báo so với thực tế: dự báo phát hôm trước so với lượt bay đã đo."),
+    ("5. Dự báo ngày mai", "30 s",
+     "Dashboard → Dự báo. Chỉ: ngày mốc và giờ chạy (tự chạy lại sau mỗi lượt bay thật), bản đồ ô dự báo vượt P95 của ngày mai; "
+     "khối **Vì sao 1 ngày**: ACC theo tầm 1–7 ngày, chỉ ngày mai trên vạch 0,6 (0,65; +2 ngày 0,50). Biểu đồ vùng: đường đo thật nối "
+     "sang ngày dự báo. Bảng Dự báo so với thực tế: dự báo phát hôm trước so với lượt bay đã đo."),
     ("6. Spark UI", "45 s",
      "Link in ở dòng cuối `bat_that` (không dùng localhost:4040) → tab Structured Streaming: các micro-batch khi lượt bay vào (vài chục "
      "nghìn bản ghi một lúc), thời gian mỗi batch."),
@@ -1091,6 +1090,8 @@ HOI_DAP = [
      "micro-batch (99,65%). Hướng sửa: cửa sổ theo thời gian quét + watermark."),
     ("Sao chọn lưới 0,1°?",
      "Đo 3 mức trên 2 năm: 0,05° chỉ 1,01 điểm ảnh/ô, 98,7% ô chỉ 1 điểm; 0,1° có 1,98 điểm/ô, 25,9% ô 1 điểm; 0,25° chỉ 1.147 ô/ngày, quá thô (QD-005)."),
+    ("Vì sao dự báo 1 ngày?",
+     DU_BAO_VI_SAO),
     ("Dự báo ngày mai tin được tới đâu?",
      DU_BAO_HOI_DAP),
     ("Bản đồ có Hoàng Sa, Trường Sa không?",

@@ -139,6 +139,15 @@ METRIC_TERMS = {
     "thoi_gian_dung_dac_trung": ("Thời gian dựng đặc trưng", "Đọc bản xuất o_ngay, dựng lưới ngày × ô và các đặc trưng."),
     "co_tb_ca_nuoc_du_bao": ("Cột CO cả nước dự báo", "Trung bình dự báo trên ô ≥ 50% đất liền VN."),
     "so_o_vuot_p95": ("Số ô dự báo vượt P95", "Số ô đất liền VN có dự báo trên ngưỡng P95 ô–tháng."),
+    "acc": ("ACC", "Tương quan giữa độ lệch dự báo và độ lệch thật so với khí hậu ô–tháng; tầm đạt khi ≥ 0,6."),
+    "acc_ci_duoi": ("ACC, cận dưới CI 95%", "Bootstrap theo ngày đích, 2.000 lần."),
+    "acc_ci_tren": ("ACC, cận trên CI 95%", "Bootstrap theo ngày đích, 2.000 lần."),
+    "acc_tb_theo_ngay": ("ACC trung bình theo ngày", "Tính ACC trên các ô của từng ngày rồi lấy trung bình."),
+    "skill_score": ("Skill score", "1 − MSE mô hình / MSE mốc tốt nhất."),
+    "skill_score_ci_duoi": ("Skill score, cận dưới CI 95%", "Bootstrap theo ngày đích; tầm đạt khi cận dưới > 0."),
+    "skill_score_ci_tren": ("Skill score, cận trên CI 95%", "Bootstrap theo ngày đích, 2.000 lần."),
+    "tu_tuong_quan_do_lech": ("Tự tương quan độ lệch CO", "Tương quan độ lệch CO của cùng một ô giữa ngày t và t + trễ, năm 2025."),
+    "tam_chon": ("Tầm dự báo chọn", "Tầm lớn nhất mà mọi tầm ngắn hơn đều có ACC ≥ 0,6 và cận dưới SS > 0."),
 }
 
 OPTION_TERMS = {

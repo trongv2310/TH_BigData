@@ -1,4 +1,4 @@
-# 10 · Dự báo cột CO 1–3 ngày
+# 10 · Dự báo cột CO: chọn tầm theo tiêu chí, dự báo ngày mai
 
 Người làm: Nhóm 4 · Bắt đầu: 2026-12-18 · Xong: 2026-12-18 · Kế hoạch: `docs/KE_HOACH.md` mục 8 (mở rộng phần học máy) · Quyết định: QD-012
 
@@ -39,6 +39,29 @@ Một lần chạy (mô hình có seed cố định). Với dự báo thật: th
 
 **Đạt khi.** Có số đo ba tầm cho mô hình và ba mốc trên toàn bộ 2025; có một lần chạy thật với ngày mốc 18/12/2026 cho 19, 20, 21/12; dashboard hiện được.
 
+### (a2) Bổ sung 18/12 20:12, trước lần chạy chọn tầm: dự báo bao nhiêu ngày
+
+Tầm 1, 2, 3 ở trên là đặt tay. Từ đây tầm dự báo N chọn bằng tiêu chí dưới, viết trước khi chạy và không đổi sau khi thấy số.
+Đánh giá trên test 2025 (train 2024, như trên) cho h = 1…7 ngày, cùng cách dựng đặc trưng, cùng siêu tham số, `random_state=7`.
+
+1. **ACC** (anomaly correlation coefficient): hệ số tương quan Pearson giữa độ lệch dự báo (dự báo − khí hậu) và độ lệch thật (đo − khí hậu),
+   gộp mọi ô–ngày test. Khí hậu là khí hậu ô–tháng 2024 của ngày đích (ngoài mẫu với test; dòng train vẫn dùng khí hậu bỏ ±7 ngày).
+   **Đạt khi ACC ≥ 0,6.** Ngưỡng 60% là mốc ECMWF dùng lâu năm để đo tầm dự báo còn kỹ năng (tầm tại đó ACC của địa thế vị 500 hPa rơi xuống 60%);
+   nguồn ghi ở QD-012. Ở đây áp quy ước đó cho cột CO, không phải chuẩn riêng cho CO.
+2. **Skill score** SS = 1 − MSE_mô hình / MSE_mốc tốt nhất, mốc tốt nhất là mốc có MSE nhỏ nhất trong ba mốc (giữ CO gần nhất, khí hậu ô–tháng,
+   khí hậu + k × độ lệch). **Khoảng tin cậy 95% bootstrap theo ngày**: lấy mẫu lại có hoàn lại 2.000 lần các ngày đích của 2025 (cả ngày, không theo ô,
+   vì các ô cùng ngày tương quan), mỗi lần tính lại MSE mô hình và MSE ba mốc, lấy mốc nhỏ nhất của chính mẫu đó; khoảng phân vị 2,5–97,5%. **Đạt khi cận dưới > 0.**
+3. **N = h lớn nhất mà mọi h ≤ N đều đạt cả (1) và (2).** N = 1 thì chỉ dự báo ngày mai, bỏ +2, +3.
+
+Số đo bổ trợ để giải thích (không dùng để chọn): tự tương quan độ lệch CO theo độ trễ 1…7 ngày (cùng ô, ô ≥ 50% đất VN, năm 2025);
+ACC của mốc giữ CO gần nhất; RMSE mỗi h; ACC trung bình theo ngày (tính trên không gian rồi lấy trung bình, cách ECMWF hay báo).
+
+**Kỳ vọng (ước lượng từ số đã đo ở (c)).** Nếu độ lệch dự báo không thiên lệch thì ACC² ≈ 1 − MSE_mô hình / MSE_khí hậu:
+h = 1: 1 − (0,00492/0,00708)² ≈ 0,52 → ACC ≈ 0,72; h = 2: ≈ 0,32 → ACC ≈ 0,56; h = 3: ≈ 0,22 → ACC ≈ 0,47. Hệ số trộn k giảm 0,525 → 0,378 → 0,274,
+tức độ lệch "nhớ" được khoảng 2–3 ngày. Vậy ACC có thể qua 0,6 chỉ ở h = 1, sát ngưỡng ở h = 2. SS: ở h = 3 mô hình chỉ hơn mốc 2,2% RMSE (SS ≈ 0,04),
+cận dưới có thể còn trên 0 tới h = 3–4 rồi về quanh 0. Dự kiến **N = 1, có thể 2**; ràng buộc chặt là ACC chứ không phải SS.
+Huấn luyện thêm 4 tầm × 2 biến thể ≈ 4 × 25 s, không cần giảm mẫu.
+
 ## (b) Đã làm gì
 
 | Thời điểm (18/12/2026) | Việc | Lệnh / cấu hình | Kết quả |
@@ -54,6 +77,13 @@ Một lần chạy (mô hình có seed cố định). Với dự báo thật: th
 | 14:47 | Chạy thật mốc 18/12 (lượt 18/12, quỹ đạo 47568, lúc 14:45 NASA chưa phát; CO gần nhất là lượt 17/12) | `py -3.13 pipeline/du_bao/chay_nrt.py --ngay-moc 2026-12-18` | dự báo 19, 20, 21/12; 7,4 s. Sửa mặc định của `chay_nrt.py`: mốc = hôm nay (giờ VN) khi dữ liệu thật mới nhất cách không quá 2 ngày, để vòng tự động không quay về mốc 17/12 |
 | 15:51 | Vòng tự động thấy lượt 18/12 (quỹ đạo 47568, về lúc 15:48, xem nhật ký 09) và chạy lại mốc 18/12 | `pipeline/du_bao/tu_dong.sh` | dự báo mới cho 19–21/12; đối chiếu được dự báo 12:38 cho 18/12 với số đo |
 | 12:40–12:50 | Dashboard: màn "Dự báo 1–3 ngày", API `/api/forecast`, `/api/forecast/map?h=`; 3 test API mới; Playwright tối/sáng × desktop/mobile | `python -m unittest discover -s app/tests`; `python app/tests/chup_man_hinh.py --pages du-bao` | 15/15 test đạt; 4 ảnh `docs/screenshots/app-du-bao-*.png` |
+| 20:12 | Viết tiêu chí chọn tầm vào mục (a2) trước khi chạy | | |
+| 20:13 | Sửa `huan_luyen.py`: tầm 1…7, ACC, SS kèm CI bootstrap theo ngày (2.000 lần), tự tương quan độ lệch, tự tính N và ghi các tầm đạt vào mô hình; `chay_nrt.py` đọc tầm từ mô hình | chạy thử `--khong-ghi-so-do --khong-luu` tới h = 2 rồi dừng | h = 1 ACC 0,653, h = 2 ACC 0,502 |
+| 20:15 | Chạy thật, ghi số đo | `py -3.13 pipeline/du_bao/huan_luyen.py` | lần chạy `20261218-201513-3c05`, 253 s; **N = 1**; RMSE h = 1…3 trùng từng chữ số lần 12:32 |
+| 20:20 | Chạy `chay_nrt.py` mốc 18/12 thì lỗi: biến tầm chọn `N` trùng tên với mảng ngưỡng P95 `N`, mô hình lưu ngưỡng là số 1. Đổi tên thành `N_TAM`, dựng lại mô hình không ghi số đo (cùng `random_state` nên cùng kết quả) | `huan_luyen.py --khong-ghi-so-do`; `chay_nrt.py --ngay-moc 2026-12-18` | 236 s, N = 1, mô hình chỉ còn tầm 1; dự báo 19/12 lúc 20:24 |
+| 20:20 | Hình căn cứ | `python pipeline/tools/ve_ket_qua_10.py` | `docs/hinh/10-tam-du-bao.png` |
+| 20:30 | Dashboard: màn Dự báo chỉ hiện các tầm đạt (N = 1 nên bỏ nút chọn tầm, ghi "Ngày mai"), khối "Vì sao 1 ngày" với ACC theo tầm và vạch 0,6; tệp tĩnh `/assets/*` và trang chủ trả `Cache-Control: no-cache` để trình duyệt không giữ `app.js` cũ | `python -m unittest app.tests.test_api` | lần đầu 15/16: test bản đồ dự báo đếm 959 ô vượt, file ghi 960 (một ô vượt ngưỡng chưa tới 10⁻⁶, mất khi làm tròn 6 chữ số). Sửa `chay_nrt.py` so trên số đã làm tròn, chạy lại mốc 18/12 → 16/16 đạt (thêm test header `no-cache`) |
+| 20:28 | Khởi động lại app cổng 8765 (tắt tiến trình python đang nghe cổng, bật lại bằng WMI `Win32_Process.Create`); chụp lại màn Dự báo | `python app/tests/chup_man_hinh.py --pages du-bao`; `chup_minh_chung.py --chi app-du-bao` | `/`, `/assets/app.js`, `/api/forecast` trả 200, `Cache-Control: no-cache`; 4 ảnh `docs/screenshots/app-du-bao-*.png`, `docs/hinh/minh-chung/app-du-bao.png` |
 
 ## (c) Số đo
 
@@ -95,6 +125,7 @@ giữ CO gần nhất: 1,7% / 1,1% / 1,0% và 2,1% / 1,4% / 1,0%.
 | 18/12 15:51 | 18/12 | 18/12 (QĐ 47568, 439 ô đất liền) + 17/12 | 118 điểm | 19/12 | 0,0440 | 0,0569 | 0,0430 | 0,0440 | 0,0417 | 1.058 |
 | | | | | 20/12 | 0,0438 | 0,0556 | 0,0431 | 0,0434 | 0,0418 | 1.127 |
 | | | | | 21/12 | 0,0441 | 0,0581 | 0,0430 | 0,0440 | 0,0410 | 1.111 |
+| 18/12 20:24 (sau chọn tầm, N = 1) | 18/12 | 18/12 (QĐ 47568, 47569) + 16–17/12 | 191 điểm | 19/12 | 0,0437 | 0,0563 | 0,0430 | 0,0439 | 0,0411 | 959 |
 
 Số đo thật để so: cả nước 16/12 0,0408, 17/12 0,0421 mol/m² (ô ≥ 50% đất liền có số đo). Lần 12:39 chạy lại qua WSL (kiểm vòng tự động) ra đúng số của lần 12:38.
 70 ô ven biển, biên giới không có điểm thời tiết 0,5° (lưới thời tiết chỉ lấy ô ≥ 20% đất liền); mô hình vẫn dự báo nhờ xử lý giá trị thiếu.
@@ -103,6 +134,24 @@ so trên 439 ô đất liền có số đo của lượt 47568: RMSE 0,00427 mol
 Cả nước (cùng 439 ô) dự báo 0,0454, đo 0,0448; Tây Bắc (190 ô) 0,0423 so với 0,0435. Một ngày, một phần lượt bay (1 granule) nên chỉ là một điểm kiểm tra,
 nhưng khớp với test 2025 (RMSE h = 1 là 0,00492, hơn giữ CO gần nhất 16%).
 
+**Chọn tầm dự báo** (thí nghiệm `chon_tam`, lần chạy `20261218-201513-3c05`; test 443.412 ô–ngày, 365 ngày đích; CI 95% bootstrap 2.000 lần theo ngày):
+
+| Tầm | ACC mô hình (CI 95%) | ACC giữ CO gần nhất | ACC trung bình theo ngày | SS so với mốc tốt nhất (CI 95%) | RMSE | Đạt? |
+|---|---|---|---|---|---|---|
+| Ngày mai | **0,653** (0,613–0,691) | 0,533 | 0,410 | **0,250** (0,205–0,290) | 0,00492 | **đạt** |
+| +2 | 0,502 (0,450–0,548) | 0,445 | 0,335 | 0,086 (0,032–0,141) | 0,00585 | ACC < 0,6 |
+| +3 | 0,430 (0,373–0,485) | 0,389 | 0,299 | 0,044 (−0,010–0,095) | 0,00624 | không |
+| +4 | 0,364 (0,299–0,425) | 0,356 | 0,256 | −0,014 (−0,079–0,045) | 0,00661 | không |
+| +5 | 0,165 (0,086–0,244) | 0,331 | 0,218 | −0,245 (−0,341 đến −0,151) | 0,00753 | không |
+| +6 | 0,169 (0,075–0,261) | 0,307 | 0,219 | −0,200 (−0,309 đến −0,099) | 0,00763 | không |
+| +7 | 0,049 (−0,028–0,120) | 0,282 | 0,154 | −0,306 (−0,411 đến −0,220) | 0,00809 | không |
+
+Tầm chọn **N = 1**. Tự tương quan độ lệch CO (cùng ô, 2025) theo độ trễ 1…7 ngày: 0,644 / 0,567 / 0,487 / 0,420 / 0,386 / 0,355 / 0,326.
+Mốc tốt nhất là khí hậu + k × độ lệch ở h = 1…6 (k = 0,525 / 0,378 / 0,274 / 0,197 / 0,127 / 0,043), khí hậu ở h = 7 (k = −0,072).
+Mô hình hơn mốc tốt nhất 13,4% / 4,4% / 2,2% RMSE ở h = 1…3, thua 0,7% / 11,6% / 9,5% / 14,3% ở h = 4…7. Huấn luyện 12,9–18,3 s mỗi mô hình đủ đặc trưng (bỏ thời tiết 10,6–12,9 s), cả lần chạy 253 s gồm bootstrap; không cần giảm mẫu train.
+
+**Chạy thật lại mốc 18/12 sau khi chọn tầm**: dòng 18/12 20:24 của bảng chạy thật ở trên (chỉ còn ngày đích 19/12; 5,8 s). Lần 20:24:17 trước đó đếm 960 ô vượt P95 trên số chưa làm tròn, app đếm trên số đã lưu (6 chữ số) ra 959; đã sửa `chay_nrt.py` so trên số đã làm tròn rồi chạy lại 20:24:51, hai lần cùng dự báo.
+
 ## (d) Hình
 
 ![RMSE theo tầm, ba mốc và mô hình](../hinh/10-rmse-theo-tam.png)
@@ -110,6 +159,12 @@ nhưng khớp với test 2025 (RMSE h = 1 là 0,00492, hơn giữ CO gần nhấ
 
 - RMSE theo tầm: cột khí hậu (vàng) cao bằng nhau ở cả ba tầm; các cột khác cao dần theo tầm và dồn sát cột khí hậu ở h = 3. Cột mô hình (cam) thấp nhất ở mọi tầm.
 - Phần hơn mốc: 13,4% → 4,4% → 2,2%, tức sau 2–3 ngày phần lớn thông tin của hôm nay đã mất.
+
+![Căn cứ chọn tầm dự báo: ACC và skill score theo tầm](../hinh/10-tam-du-bao.png)
+
+- Trái: ACC mô hình (xanh, dải là CI 95%) chỉ trên vạch 0,6 ở ngày mai; đường tự tương quan độ lệch (xám) đi gần sát, tức mô hình gần như chỉ khai thác
+  được phần "nhớ" của độ lệch. Từ +5 ngày ACC mô hình rơi dưới cả mốc giữ CO gần nhất.
+- Phải: SS có cận dưới trên 0 ở ngày mai và +2 ngày; từ +3 ngày khoảng tin cậy chạm 0, từ +5 ngày nằm hẳn dưới 0.
 
 ## (e) So với kỳ vọng
 
@@ -120,6 +175,10 @@ nhưng khớp với test 2025 (RMSE h = 1 là 0,00492, hơn giữ CO gần nhấ
 | Mô hình hơn mốc tốt nhất 3–8% ở h = 1, ít hơn ở h = 3 | 13,4% / 4,4% / 2,2% | Đạt (h = 1 vượt) | độ lệch vùng quanh và cả nước cho thêm thông tin mà mốc trộn (chỉ dùng ô) không có |
 | Bỏ thời tiết D+h, RMSE tăng < 2% | 1,5% / 0,9% / 3,8% | Đạt một phần | ở h = 3 thời tiết quan trọng hơn vì độ lệch hôm nay đã mất phần lớn; nghĩa là ở h = 3 số test lạc quan nhiều nhất (tới ~4%) |
 | (chưa đặt kỳ vọng) dự báo trúng ô vượt P95 | 1,5–3,1% | — | mô hình hồi quy kéo về mức trung bình; cảnh báo sớm cần mô hình phân loại riêng |
+| (a2) ACC ≈ 0,72 / 0,56 / 0,47 ở h = 1 / 2 / 3 | 0,653 / 0,502 / 0,430 | Đạt một phần (thấp hơn ~0,06) | ước lượng giả định độ lệch dự báo không thiên lệch; có thể một phần MSE giảm là nhờ mô hình sửa lệch chung của năm 2025 so với khí hậu 2024, phần này ACC (tương quan) không tính |
+| (a2) N = 1, có thể 2; ràng buộc chặt là ACC | N = 1; ACC chặn ở h = 2, SS chặn từ h = 3 | Đạt | |
+| (a2) cận dưới SS còn trên 0 tới h = 3–4 | tới h = 2 | Không | phần hơn mốc ở h = 3 (2,2% RMSE) nhỏ hơn dao động giữa các ngày |
+| (chưa đặt kỳ vọng) h = 5…7 | mô hình thua cả khí hậu 10–14% RMSE | — | độ lệch hôm nay gần như không còn thông tin; mô hình vẫn dựa vào quan hệ học từ 2024 không lặp lại ở 2025 |
 
 ## (f) Bài học, việc tiếp
 
@@ -127,4 +186,9 @@ nhưng khớp với test 2025 (RMSE h = 1 là 0,00492, hơn giữ CO gần nhấ
   Đo cả hai cách giúp thấy ngay.
 - Nguồn lúc chạy thật phải giống nguồn lúc huấn luyện tới từng bộ lọc: FIRMS 24 giờ phủ cả khung làm số điểm cháy gấp ~8 lần và đẩy dự báo lên 7%.
 - Lúc huấn luyện, thời tiết là số đo ERA5; muốn đo đúng phải lưu dự báo thời tiết hằng ngày (hoặc dùng Historical Forecast API khi có hạn mức).
+- Tầm dự báo phải có tiêu chí viết trước: đặt tay 1–3 ngày thì +2, +3 ngày trông "vẫn hơn mốc" nhưng ACC chỉ 0,50 và 0,43.
+  Tiêu chí hai vế (ACC và CI của SS) chặn được cả hai kiểu lỗi: tầm còn hơn mốc nhưng quá yếu, và tầm có ACC tạm được nhưng thua mốc rẻ tiền.
+- ACC gộp và ACC trung bình theo ngày khác nhau nhiều (0,65 so với 0,41 ở ngày mai). Khi báo số phải nói đang dùng cách nào.
+- Đặt tên biến một chữ cái (`N`) trong hàm dài dễ đè lên biến khác; lỗi chỉ lộ ra ở bước sau (`chay_nrt.py`). Ghi mô hình bằng tệp tạm rồi đổi tên
+  để vòng dự báo tự động không đọc phải tệp đang ghi dở.
 - Quyết định: QD-012.

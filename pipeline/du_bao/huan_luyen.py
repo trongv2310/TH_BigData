@@ -1,5 +1,8 @@
 """
-GĐ10: huấn luyện mô hình dự báo cột CO ô–ngày cho D+1, D+2, D+3 và so với ba mốc.
+GĐ10: huấn luyện mô hình dự báo cột CO ô–ngày cho D+1 … D+7, so với ba mốc và chọn tầm dự báo N theo tiêu chí đặt trước (nhật ký 10 mục a2).
+
+Tầm h đạt khi (1) ACC của độ lệch so với khí hậu ≥ 0,6 và (2) cận dưới khoảng tin cậy 95% (bootstrap theo ngày) của
+SS = 1 − MSE_mô hình / MSE_mốc tốt nhất > 0. N = h lớn nhất mà mọi tầm ≤ N đều đạt; chay_nrt.py chỉ dự báo các tầm 1…N.
 
 Đọc bản xuất kết quả batch (cùng nội dung với HDFS): data/app/o_ngay (= /co_vetinh/o_ngay), data/app/diem_chay.parquet (= firms),
 data/app/o_luoi.parquet, data/app/nguong_p95.parquet. Train: ngày đích thuộc 2024; test: ngày đích thuộc 2025. Khí hậu ô–tháng lấy từ 2024.
@@ -13,6 +16,7 @@ Ra: data/ket_qua/gd10/mo_hinh.joblib (cho chay_nrt.py), data/ket_qua/gd10/danh_g
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 import time
 import warnings
@@ -34,8 +38,10 @@ from ghi_so_do import ghi  # noqa: E402
 APP = GOC / "data" / "app"
 RA = GOC / "data" / "ket_qua" / "gd10"
 D0, D1 = dt.date(2024, 1, 1), dt.date(2025, 12, 31)
-TAM = (1, 2, 3)
+TAM = tuple(range(1, 8))      # tầm đánh giá; tầm dùng thật (1…N) đọc từ kết quả, ghi vào mo_hinh.joblib
 BO_NGAY = 7
+NGUONG_ACC = 0.6              # quy ước ECMWF: tầm mà ACC rơi xuống 60% (QD-012)
+SO_LAN_BOOTSTRAP = 2000
 TEN_PA = {"giu_co_gan_nhat": "Giữ CO đo gần nhất", "khi_hau_o_thang": "Khí hậu ô–tháng",
           "tron_khi_hau_do_lech": "Khí hậu + k × độ lệch hôm nay", "hgb": "Mô hình (HistGradientBoosting)",
           "hgb_khong_thoi_tiet": "Mô hình, bỏ thời tiết D+h"}
@@ -155,6 +161,46 @@ def rmse_vung(df, cot):
     return ra
 
 
+def acc(y, p, k):
+    """Hệ số tương quan Pearson giữa độ lệch dự báo p − k và độ lệch thật y − k."""
+    return float(np.corrcoef(p - k, y - k)[0, 1])
+
+
+def thong_ke_ngay(te, pa_list):
+    """Tổng theo ngày đích (đủ để bootstrap theo ngày): số dòng, tổng bình phương sai số mỗi phương án, các tổng cho ACC mô hình."""
+    d, ma = np.unique(te["t_dich"].to_numpy(), return_inverse=True)
+    y, k = te["y"].to_numpy(np.float64), te["clim_dich"].to_numpy(np.float64)
+    cot = [np.ones_like(y)] + [(te[pa].to_numpy(np.float64) - y) ** 2 for pa in pa_list]
+    f, o = te["hgb"].to_numpy(np.float64) - k, y - k
+    cot += [f, o, f * f, o * o, f * o]
+    return np.stack([np.bincount(ma, w, len(d)) for w in cot], axis=1)   # (số ngày, 1 + số phương án + 5)
+
+
+def bootstrap_ngay(S, so_pa, rng):
+    """SS (mô hình so với mốc nhỏ nhất của chính mẫu) và ACC mô hình cho SO_LAN_BOOTSTRAP mẫu ngày lấy lại có hoàn lại."""
+    D = S.shape[0]
+    w = np.zeros((SO_LAN_BOOTSTRAP, D))
+    np.add.at(w, (np.repeat(np.arange(SO_LAN_BOOTSTRAP), D), rng.integers(0, D, SO_LAN_BOOTSTRAP * D)), 1)
+    T = w @ S
+    mse = T[:, 1:1 + so_pa] / T[:, :1]              # cột 0 là mô hình, các cột sau là ba mốc
+    ss = 1 - mse[:, 0] / mse[:, 1:].min(axis=1)
+    n, sf, so, sff, soo, sfo = T[:, 0], *T[:, 1 + so_pa:].T
+    ac = (sfo - sf * so / n) / np.sqrt((sff - sf ** 2 / n) * (soo - so ** 2 / n))
+    return ss, ac
+
+
+def tu_tuong_quan(C, clim, thang, ngay, dat, tre_toi_da=7):
+    """Tương quan độ lệch CO (so với khí hậu ô–tháng 2024) của cùng một ô giữa ngày t và t + L, các ngày của 2025, ô ≥ 50% đất VN."""
+    nam = np.array([d.year for d in ngay])
+    A = (C - clim[thang - 1])[nam == 2025][:, dat]
+    ra = {}
+    for L in range(1, tre_toi_da + 1):
+        x, y = A[:-L].ravel(), A[L:].ravel()
+        m = np.isfinite(x) & np.isfinite(y)
+        ra[L] = (float(np.corrcoef(x[m], y[m])[0, 1]), int(m.sum()))
+    return ra
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -178,6 +224,11 @@ def main():
 
     mo_hinh, he_so, dong_bang, dong_vung = {}, {}, [], []
     tom_tat = {"tam": []}
+    ttq = tu_tuong_quan(C, clim, thang, ngay, dat)
+    for L, (r, n) in ttq.items():
+        so_do("10", "chon_tam", "tu_tuong_quan_do_lech", round(r, 4), "", nhan=f"tre={L}",
+              ghi_chu=f"{n} cap o-ngay 2025, o >= 50% dat VN, do lech so voi khi hau o-thang 2024")
+    print("tu tuong quan do lech: " + ", ".join(f"{L}: {r:.3f}" for L, (r, _) in ttq.items()), flush=True)
     for h in TAM:
         df = bang_tam(h, C, W, moc, dat, vung, K, thang, N, ngay)
         tr, te = df[df["nam"] == 2024], df[df["nam"] == 2025].copy()
@@ -202,12 +253,38 @@ def main():
                 mo_hinh[h] = mh
             print(f"  h={h} {ten}: {mh.n_iter_} vong, {giay[ten]:.1f}s", flush=True)
         kq = {pa: danh_gia(te["y"].to_numpy(), te[pa].to_numpy()) for pa in TEN_PA}
+        for pa in TEN_PA:   # khí hậu có độ lệch dự báo luôn bằng 0 nên không có ACC
+            kq[pa]["acc"] = None if pa == "khi_hau_o_thang" else acc(te["y"].to_numpy(np.float64), te[pa].to_numpy(np.float64), te["clim_dich"].to_numpy(np.float64))
         tot = min(MOC, key=lambda pa: kq[pa]["rmse"])
+        S = thong_ke_ngay(te, ["hgb"] + MOC)
+        ss_bs, acc_bs = bootstrap_ngay(S, 1 + len(MOC), np.random.default_rng(h))
+        ss = 1 - kq["hgb"]["rmse"] ** 2 / kq[tot]["rmse"] ** 2
+        g = te.assign(f=te["hgb"] - te["clim_dich"], o=te["y"] - te["clim_dich"]).groupby("t_dich")
+        acc_ngay = float(g.apply(lambda x: x["f"].corr(x["o"]) if len(x) >= 30 else np.nan, include_groups=False).mean())
+        chon = {"h": h, "acc": kq["hgb"]["acc"], "acc_giu_co_gan_nhat": kq["giu_co_gan_nhat"]["acc"],
+                "acc_tron": kq["tron_khi_hau_do_lech"]["acc"], "acc_ci": [float(x) for x in np.percentile(acc_bs, [2.5, 97.5])],
+                "acc_tb_theo_ngay": acc_ngay, "ss": float(ss), "ss_ci": [float(x) for x in np.percentile(ss_bs, [2.5, 97.5])],
+                "rmse": kq["hgb"]["rmse"], "moc_tot_nhat": tot, "so_ngay": int(S.shape[0])}
+        chon["dat_acc"] = chon["acc"] >= NGUONG_ACC
+        chon["dat_ss"] = chon["ss_ci"][0] > 0
+        tom_tat.setdefault("chon_tam_theo_h", []).append(chon)
+        for cs, gt, dv in (("acc", chon["acc"], ""), ("acc_ci_duoi", chon["acc_ci"][0], ""), ("acc_ci_tren", chon["acc_ci"][1], ""),
+                           ("acc_tb_theo_ngay", acc_ngay, ""), ("skill_score", chon["ss"], ""),
+                           ("skill_score_ci_duoi", chon["ss_ci"][0], ""), ("skill_score_ci_tren", chon["ss_ci"][1], ""),
+                           ("rmse", chon["rmse"], "mol/m2")):
+            so_do("10", "chon_tam", cs, round(gt, 4 if dv == "" else 6), dv, phuong_an="hgb", nhan=f"h={h}",
+                  ghi_chu=f"test 2025, {chon['so_ngay']} ngay dich; SS so voi moc nho nhat trong 3 moc; CI 95% bootstrap theo ngay {SO_LAN_BOOTSTRAP} lan")
+        for pa in ("giu_co_gan_nhat", "tron_khi_hau_do_lech", "hgb_khong_thoi_tiet"):
+            so_do("10", "chon_tam", "acc", round(kq[pa]["acc"], 4), "", phuong_an=pa, nhan=f"h={h}")
+        print(f"  h={h} ACC {chon['acc']:.3f} [{chon['acc_ci'][0]:.3f}, {chon['acc_ci'][1]:.3f}] (giu CO gan nhat {chon['acc_giu_co_gan_nhat']:.3f}),"
+              f" SS {ss:.3f} [{chon['ss_ci'][0]:.3f}, {chon['ss_ci'][1]:.3f}]", flush=True)
         cai_thien = 100 * (1 - kq["hgb"]["rmse"] / kq[tot]["rmse"])
         co_so_do = te["co_gan"].notna().mean()
         ghi_chu = f"train {len(tr)} o-ngay (dich 2024), test {len(te)} o-ngay (dich 2025); o >= 50% dat VN"
         for pa, v in kq.items():
             for cs, gt in v.items():
+                if cs == "acc":
+                    continue
                 so_do("10", tn, cs, round(gt, 6 if cs != "r2" else 4), "mol/m2" if cs != "r2" else "",
                       phuong_an=pa, nhan=f"h={h}", ghi_chu=ghi_chu)
         so_do("10", tn, "cai_thien_so_moc_tot_nhat", round(cai_thien, 2), "%", phuong_an="hgb", nhan=f"h={h}",
@@ -246,16 +323,28 @@ def main():
               " | ".join(f"{pa} {kq[pa]['rmse']:.5f}/{kq[pa]['r2']:.3f}" for pa in TEN_PA) +
               f" | hon moc tot nhat ({tot}) {cai_thien:.1f}%", flush=True)
 
-    if a.khong_luu:
+    N_TAM = 0
+    for c in tom_tat["chon_tam_theo_h"]:
+        if not (c["dat_acc"] and c["dat_ss"]):
+            break
+        N_TAM = c["h"]
+    tam_dat = list(range(1, N_TAM + 1))
+    so_do("10", "chon_tam", "tam_chon", N_TAM, "ngay", ghi_chu=f"h lon nhat ma moi h <= N co ACC >= {NGUONG_ACC} va can duoi CI 95% cua SS > 0")
+    print(f"tam chon N = {N_TAM}", flush=True)
+    tom_tat["chon_tam"] = {"N": N_TAM, "tam_dat": tam_dat, "nguong_acc": NGUONG_ACC, "so_lan_bootstrap": SO_LAN_BOOTSTRAP,
+                           "tu_tuong_quan": [{"tre": L, "r": r, "so_cap": n} for L, (r, n) in ttq.items()],
+                           "theo_h": tom_tat.pop("chon_tam_theo_h")}
+    if a.khong_luu or N_TAM == 0:
         return
     RA.mkdir(parents=True, exist_ok=True)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         clim_2nam = np.stack([np.nanmean(C[thang == m], axis=0) for m in range(1, 13)]).astype(np.float32)
     # lúc chạy thật (2026) dùng khí hậu ô–tháng 2024–2025: cùng giai đoạn với ngưỡng P95, mỗi ô–tháng gấp đôi số quan sát
-    joblib.dump({"mo_hinh": mo_hinh, "he_so_tron": he_so, "clim": clim, "clim_chay_that": clim_2nam, "dat": dat, "vung": vung, "nguong": N,
+    joblib.dump({"mo_hinh": {h: mo_hinh[h] for h in tam_dat}, "tam": tam_dat, "he_so_tron": he_so, "clim": clim, "clim_chay_that": clim_2nam, "dat": dat, "vung": vung, "nguong": N,
                  "dac_trung": DAC_TRUNG, "tao_luc": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-                 "danh_gia": tom_tat}, RA / "mo_hinh.joblib", compress=3)
+                 "danh_gia": tom_tat}, RA / "mo_hinh.joblib.tmp", compress=3)
+    os.replace(RA / "mo_hinh.joblib.tmp", RA / "mo_hinh.joblib")   # vòng tự động có thể đang đọc mô hình cũ
     pd.DataFrame(dong_bang).to_csv(RA / "danh_gia.csv", index=False, encoding="utf-8")
     pd.DataFrame(dong_vung).to_csv(RA / "danh_gia_vung.csv", index=False, encoding="utf-8")
     tom_tat.update(ten_phuong_an=TEN_PA, moc=MOC, train="ngày đích 2024", test="ngày đích 2025 (cả năm)",

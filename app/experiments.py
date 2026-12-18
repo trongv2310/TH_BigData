@@ -5,7 +5,7 @@ STAGES = {
     "02": "Thu thập dữ liệu", "03": "Lưu trữ phân tán",
     "04": "Xử lý Spark batch", "05": "Phân tích và học máy",
     "06": "Streaming gần thực", "07": "Dashboard", "08": "Báo cáo và demo",
-    "09": "Dữ liệu thật gần thực", "10": "Dự báo 1–3 ngày",
+    "09": "Dữ liệu thật gần thực", "10": "Dự báo cột CO",
 }
 
 # Kết luận ngắn dùng để tìm tới tài liệu nguồn. Số đo đầy đủ nằm trong JSONL.
@@ -48,7 +48,8 @@ EVIDENCE = {
     "nrti_vs_offl": ["Đối chứng NRTI và OFFL", "Cùng quỹ đạo 47483 ngày 12/12/2026, so theo ô 0,1°", "Lệch dưới 1%", "Lệch trung vị −0,09%, r = 0,999. Vượt P95: 277 và 265 ô.", "Đạt"],
     "lenh_demo": ["Thời gian lệnh demo", "Bật chế độ dữ liệu thật từ khi cụm tắt", "Khoảng 2,5 phút", "147,1 giây", "Đạt"],
     "firms_24h": ["Điểm cháy FIRMS 24 giờ", "4 tệp công khai Đông Nam Á, lọc khung Việt Nam", "", "", ""],
-    "du_bao": ["Dự báo cột CO 1–3 ngày", "HistGradientBoosting mỗi tầm so với 3 mốc: giữ CO gần nhất, khí hậu ô–tháng, khí hậu + k × độ lệch", "Hơn mốc tốt nhất 3–8% ở ngày mai, ít hơn ở +3 ngày", "Hơn mốc 13,4% / 4,4% / 2,2% (ngày mai / +2 / +3 ngày); bắt được 1,5–3,1% ô–ngày vượt P95", "Đạt"],
+    "du_bao": ["Dự báo cột CO 1–7 ngày", "HistGradientBoosting mỗi tầm so với 3 mốc: giữ CO gần nhất, khí hậu ô–tháng, khí hậu + k × độ lệch", "Hơn mốc tốt nhất 3–8% ở ngày mai, ít hơn ở +3 ngày", "Hơn mốc 13,4% / 4,4% / 2,2% (ngày mai / +2 / +3 ngày), từ +4 ngày thua mốc; bắt được 1,5–3,1% ô–ngày vượt P95", "Đạt"],
+    "chon_tam": ["Chọn tầm dự báo", "Tầm đạt khi ACC ≥ 0,6 và cận dưới CI 95% của skill score > 0 (bootstrap theo ngày)", "N = 1, có thể 2", "N = 1: ngày mai ACC 0,65, SS 0,25 (0,21–0,29); +2 ngày ACC 0,50", "Đạt"],
     "du_bao_khi_hau_trong_mau": ["Dự báo, khí hậu train trong mẫu (đối chứng)", "Khí hậu của dòng train tính trên cả tháng có chứa ngày đích", "", "Hơn mốc 9,9% / 2,7% / −4,7%: thua mốc ở +3 ngày", "Không"],
     "du_bao_nrt": ["Dự báo trên dữ liệu thật", "CO NRTI mới nhất, FIRMS 24 giờ trong VN, dự báo Open-Meteo", "", "", ""],
     "kiem_tra_so_dong": ["Kiểm tra số dòng sau khi chạy lại", "Đếm bản ghi và điểm ảnh ở 8 phép kiểm", "Số dòng khớp lần chạy chuẩn.", "Khớp cả 8 phép kiểm.", "Đạt"],

@@ -27,14 +27,16 @@ HINH = GOC / "docs" / "hinh"
 DU_BAO_THAT_BC2 = ("Lần đối chiếu đầu tiên với số đo thật: dự báo phát lúc 12:38 ngày 18/12 (mốc 17/12, trước khi vệ tinh bay qua lúc 12:53) cho ngày "
                    "18/12, so trên 439 ô đất liền có số đo của lượt 47568, có RMSE 0,00427 mol/m², lệch trung bình +0,00061; giữ CO đo gần nhất trên "
                    "cùng các ô có RMSE 0,00611. Trung bình 439 ô: dự báo 0,0454, đo 0,0448. Một ngày và một phần lượt bay nên chỉ là một điểm kiểm tra, "
-                   "nhưng khớp với số test 2025. Sau khi lượt 18/12 về (15:48), dự báo tự chạy lại: cả nước 19/20/21/12 là 0,0440 / 0,0438 / 0,0441 mol/m².")
+                   "nhưng khớp với số test 2025. Sau khi lượt 18/12 về (15:48), dự báo tự chạy lại: cả nước 19/20/21/12 là 0,0440 / 0,0438 / 0,0441 mol/m². "
+                   "Sau khi chọn tầm (tối 18/12) hệ thống chỉ dự báo ngày mai: lần chạy 20:24 cho 19/12 ra cả nước 0,0437, Hà Nội 0,0563, "
+                   "TP.HCM 0,0430, Tây Bắc 0,0439, ĐBSCL 0,0411 mol/m²; 959/2.787 ô vượt P95.")
 DU_BAO_THAT_BC = ("Chạy trên dữ liệu thật (`pipeline/du_bao/chay_nrt.py`, tự chạy lại sau mỗi lượt bay khi bật `demo_stream.sh bat_that`): "
-                  "lần chạy 14:47 ngày 18/12/2026 lấy mốc 18/12, CO gần nhất là lượt bay 17/12 vì lượt 18/12 lúc 14:45 NASA chưa phát; "
+                  "lần chạy 14:47 ngày 18/12/2026 (khi còn dự báo 3 tầm) lấy mốc 18/12, CO gần nhất là lượt bay 17/12 vì lượt 18/12 lúc 14:45 NASA chưa phát; "
                   "118 điểm cháy FIRMS 24 giờ trong Việt Nam; thời tiết dự báo Open-Meteo cho 137 điểm. Cột CO trung bình cả nước dự báo cho "
                   "19, 20, 21/12 là 0,0439 / 0,0440 / 0,0439 mol/m² (đo ngày 17/12: 0,0421); Hà Nội 0,0570 / 0,0567 / 0,0577; TP.HCM "
                   "0,0430 / 0,0432 / 0,0430; Tây Bắc 0,0435 / 0,0437 / 0,0437; ĐBSCL 0,0417 / 0,0418 / 0,0411. Khoảng 1.050–1.170 trên 2.787 "
                   "ô dự báo vượt P95, phù hợp với việc tháng 12/2026 đang có ~30% ô vượt (mục 4.6). Mỗi lần chạy lưu một file riêng, không "
-                  "ghi đè, để khi ngày đích có lượt bay thì so được dự báo với số đo; dashboard có màn Dự báo 1–3 ngày cho phần này.")
+                  "ghi đè, để khi ngày đích có lượt bay thì so được dự báo với số đo; dashboard có màn Dự báo cho phần này.")
 MC = HINH / "minh-chung"
 RA = GOC / "docs" / "bao-cao" / "Nhom4_BaoCao_DoAn_BigData_CO.docx"
 SLIDE_DE_XUAT = GOC / "SlideDeXuat" / "Slide_DeXuat_DoAn_BigData_CO_VeTinh.pptx"
@@ -601,7 +603,7 @@ def chuong_2():
          "sửa phần sai của các cây trước nên bắt được quan hệ phi tuyến và tương tác giữa đặc trưng. Đánh giá bằng RMSE, MAE và R². "
          "Mốc so sánh là \"khí hậu ô–tháng\": lấy trung bình CO của chính ô đó trong cùng tháng năm trước.")
     gach("**HistGradientBoosting** (scikit-learn) cùng họ với GBT nhưng chia giá trị mỗi đặc trưng thành tối đa 255 bậc trước khi dựng cây nên "
-         "huấn luyện nhanh, và tự xử lý giá trị thiếu (ô bị mây che). Đồ án dùng nó cho phần dự báo 1–3 ngày.")
+         "huấn luyện nhanh, và tự xử lý giá trị thiếu (ô bị mây che). Đồ án dùng nó cho phần dự báo cột CO.")
     gach("**Phát hiện bất thường bằng phân vị**: ngưỡng P95 tính riêng cho từng ô lưới và từng tháng trong năm. Một ô–ngày có CO vượt P95 của "
          "chính nó là bất thường; vì ngưỡng tính theo nơi và mùa, vùng có nền CO cao (Hà Nội mùa khô) không bị cảnh báo liên tục.")
     muc("2.5. Cờ chất lượng qa_value của sản phẩm CO")
@@ -806,7 +808,7 @@ q = (nguon.writeStream.foreachBatch(xu_ly).trigger(processingTime="5 seconds")
     doan("Dashboard (`app/`) dùng Starlette và Uvicorn phục vụ API và giao diện tĩnh trên cổng 8765; PyArrow đọc các bảng Parquet mà Spark đã "
          "xuất ra `data/app/` (28 mục, chỉ đọc cột cần). Giao diện viết bằng JavaScript thuần, bản đồ lưới vẽ bằng Canvas, biểu đồ bằng SVG, "
          "chạy không cần Internet (QD-app-01). Có 9 màn: Tổng quan, Bản đồ CO, TP.HCM và xu hướng, CO và điểm cháy, Phân tích và ML, Gần thời gian "
-         "thực, Dự báo 1–3 ngày (mục 4.3.4), Hệ thống Big Data (mọi số đo trong `metrics/`), Nhật ký. Màn Gần thời gian thực có nút chọn **Dữ liệu thật / Phát lại**: chế độ thật hiện "
+         "thực, Dự báo (mục 4.3.4), Hệ thống Big Data (mọi số đo trong `metrics/`), Nhật ký. Màn Gần thời gian thực có nút chọn **Dữ liệu thật / Phát lại**: chế độ thật hiện "
          "giờ chụp của lượt bay gần nhất, bản đồ cột CO lượt bay đó so với ngưỡng, cảnh báo, điểm cháy 24 giờ, độ trễ NASA và hệ thống, giờ dự kiến "
          "của lượt kế tiếp; màn Bản đồ CO có thêm bước xem các ngày dữ liệu thật. Bản đồ có Hoàng Sa và Trường Sa. Kiểm tra bằng 15 test API và "
          "Playwright trên 9 màn (màn Gần thời gian thực ở cả hai chế độ), hai chủ đề sáng/tối, hai kích thước màn hình.")
@@ -907,9 +909,9 @@ def chuong_4():
          "trước), so với 43,1% ở ô–ngày bình thường. Có cháy gần chỉ làm khả năng vượt ngưỡng tăng nhẹ (1,12 lần), vì điểm cháy 3 × 3 ô trong 3 "
          "ngày đã phủ gần nửa số ô–ngày mùa khô.")
     hinh(HINH / "05-nguong-chay.png", "Tỉ lệ có điểm cháy gần ở ô–ngày vượt P95 và ô–ngày bình thường", cao_toi_da=6.5)
-    muc("4.3.4. Dự báo cột CO 1–3 ngày", 3)
+    muc("4.3.4. Dự báo cột CO và chọn tầm dự báo", 3)
     doan("Hồi quy ở mục 4.3.2 dùng thời tiết của chính ngày cần ước lượng nên chưa dự báo được. Nhóm làm thêm (QD-012, nhật ký 10) bài toán dự báo: "
-         "cột CO trung bình ô–ngày của ngày D+h, h = 1, 2, 3, trên 2.787 ô có ít nhất 50% là đất liền Việt Nam, chỉ dùng thứ đã biết vào ngày D: CO đo gần "
+         "cột CO trung bình ô–ngày của ngày D+h, đánh giá h = 1…7, trên 2.787 ô có ít nhất 50% là đất liền Việt Nam, chỉ dùng thứ đã biết vào ngày D: CO đo gần "
          "nhất của ô trong 3 ngày (kèm số ngày đã cũ), độ lệch so với khí hậu ô–tháng, độ lệch trung bình 3 × 3 ô, vùng ~1° và cả nước, điểm cháy ngày D "
          "(ô, 3 × 3, vùng ~1°, cả nước), khí hậu ô–tháng của ngày D+h, mùa, toạ độ và thời tiết ngày D+h. Mỗi tầm một mô hình HistGradientBoosting "
          "(scikit-learn) học độ lệch so với khí hậu; dữ liệu vào là bản xuất của bảng `o_ngay` và `firms` trên HDFS. Train: ngày đích 2024; test: ngày đích "
@@ -924,9 +926,27 @@ def chuong_4():
         ("R² mô hình", "0,759", "0,659", "0,613"),
     ], rong=[7.6, 2.8, 2.8, 2.8], co=10.5)
     hinh(HINH / "10-rmse-theo-tam.png", "RMSE dự báo trên test 2025 theo tầm: ba mốc và mô hình (hgb), có và không có thời tiết", cao_toi_da=7)
-    doan("Mô hình hơn mốc tốt nhất ở cả ba tầm nhưng phần hơn giảm nhanh: rõ ở ngày mai, gần bằng mốc ở +3 ngày. Ba điểm cần nói rõ. Thứ nhất, lúc "
-         "huấn luyện và test, thời tiết ngày D+h là số đo ERA5, lúc chạy thật là dự báo Open-Meteo; bỏ hẳn thời tiết thì RMSE chỉ tăng 1,5% / 0,9% / "
-         "3,8%, nên phần lạc quan do dùng số đo không vượt quá mức đó. Thứ hai, khí hậu ô–tháng của dòng train phải bỏ ±7 ngày quanh ngày đích; tính "
+    doan("Dự báo bao nhiêu ngày được chọn bằng tiêu chí đặt trước khi chạy (nhật ký 10 mục a2, QD-012). Một tầm h đạt khi (1) ACC, tức hệ số tương "
+         "quan giữa độ lệch dự báo và độ lệch thật so với khí hậu ô–tháng, từ 0,6 trở lên: đây là mốc ECMWF dùng lâu năm để đo tầm dự báo còn kỹ năng "
+         "(tầm mà ACC địa thế vị 500 hPa rơi xuống 60%); nhóm mượn quy ước này cho cột CO; và (2) cận dưới khoảng tin cậy 95% của skill score "
+         "SS = 1 − MSE mô hình / MSE mốc tốt nhất lớn hơn 0, khoảng tin cậy lấy bằng bootstrap 2.000 lần theo ngày đích (lấy mẫu lại cả ngày vì các ô "
+         "cùng ngày tương quan với nhau). Tầm dự báo N là h lớn nhất mà mọi tầm ngắn hơn đều đạt.")
+    bang("Chọn tầm dự báo trên test 2025 (365 ngày đích, CI 95% bootstrap theo ngày)", ["Tầm", "ACC mô hình", "ACC giữ CO gần nhất", "SS so với mốc tốt nhất", "Đạt?"], [
+        ("Ngày mai", "**0,653** (0,613–0,691)", "0,533", "**0,250** (0,205–0,290)", "**đạt**"),
+        ("+2 ngày", "0,502 (0,450–0,548)", "0,445", "0,086 (0,032–0,141)", "ACC < 0,6"),
+        ("+3 ngày", "0,430 (0,373–0,485)", "0,389", "0,044 (−0,010–0,095)", "không"),
+        ("+4 ngày", "0,364 (0,299–0,425)", "0,356", "−0,014 (−0,079–0,045)", "không"),
+        ("+5 ngày", "0,165", "0,331", "−0,245 (−0,341 đến −0,151)", "không"),
+        ("+7 ngày", "0,049", "0,282", "−0,306 (−0,411 đến −0,220)", "không"),
+    ], rong=[2.6, 3.8, 2.8, 4.2, 2.4], co=10.5)
+    hinh(HINH / "10-tam-du-bao.png", "Căn cứ chọn tầm: ACC theo tầm với vạch 0,6 (trái) và skill score kèm CI 95% (phải); nền xanh là tầm đạt", cao_toi_da=6.5)
+    doan("Kết quả N = 1: chỉ ngày mai đạt cả hai tiêu chí. Ở +2 ngày mô hình vẫn hơn mốc (cận dưới SS 0,032) nhưng ACC chỉ 0,50; từ +3 ngày khoảng tin "
+         "cậy của SS chạm 0 và từ +5 ngày mô hình thua cả khí hậu. Lý do nằm ở dữ liệu: độ lệch CO của một ô tắt nhanh, tự tương quan còn 0,644 sau 1 ngày, "
+         "0,567 sau 2 ngày, 0,487 sau 3 ngày và 0,326 sau 7 ngày. Hệ thống vì vậy chỉ dự báo ngày mai; mô hình và dashboard đọc tầm từ kết quả này, "
+         "không đặt tay. Nếu tính ACC trên các ô của từng ngày rồi lấy trung bình thì số thấp hơn (0,41 ở ngày mai), nên khi trích phải nói rõ cách tính.")
+    doan("Ở ngày mai mô hình hơn mốc tốt nhất rõ, các tầm xa hơn phần hơn giảm nhanh. Ba điểm cần nói rõ. Thứ nhất, lúc "
+         "huấn luyện và test, thời tiết ngày D+h là số đo ERA5, lúc chạy thật là dự báo Open-Meteo; bỏ hẳn thời tiết thì RMSE ngày mai chỉ tăng 1,5% (+3 ngày "
+         "3,8%), nên phần lạc quan do dùng số đo không vượt quá mức đó. Thứ hai, khí hậu ô–tháng của dòng train phải bỏ ±7 ngày quanh ngày đích; tính "
          "trong mẫu thì mô hình tin khí hậu quá mức và thua mốc \"giữ CO gần nhất\" 4,7% ở +3 ngày. Thứ ba, mô hình kéo dự báo về mức trung bình nên trên "
          "test chỉ dự báo trúng 1,5–3,1% số ô–ngày thật sự vượt P95: bản đồ ô dự báo vượt ngưỡng chỉ nên xem là tín hiệu tham khảo.")
     doan(DU_BAO_THAT_BC)
@@ -1014,7 +1034,7 @@ def chuong_4():
         ("Lưu trữ, xử lý phân tán (2)", "HDFS 4 DataNode, nhân bản 2, Parquet zstd theo ngày; Spark on YARN; thí nghiệm định dạng, phân vùng, nhân bản, "
          "executor, AQE", "mục 3.3, 4.4"),
         ("Mô hình xử lý (2,5)", "Spark SQL; K-Means và Bisecting K-Means; Linear Regression, GBT; ngưỡng P95; Kafka + Structured Streaming; "
-         "dự báo 1–3 ngày chạy trên dữ liệu thật", "mục 3.4, 3.5, 4.2, 4.3, 4.6"),
+         "dự báo ngày mai (tầm chọn theo tiêu chí) chạy trên dữ liệu thật", "mục 3.4, 3.5, 4.2, 4.3, 4.6"),
         ("Trực quan hoá (2,5)", "bản đồ có Hoàng Sa, Trường Sa; biểu đồ từ số đo; dashboard 9 màn tự cập nhật cảnh báo và dự báo", "mục 3.6, chương 4"),
         ("Trình bày báo cáo (1)", "báo cáo này, slide, demo", ""),
         ("Phân công nhóm (1)", "bảng phân công theo đề xuất kèm việc thật đã làm", "phụ lục C"),
@@ -1028,7 +1048,7 @@ def chuong_4():
         ("producer hỏi file NRT và FIRMS NRT mới", "làm đúng; thêm chế độ phát lại 03/2025; FIRMS lấy file 24 giờ công khai thay API",
          "dữ liệu thật chỉ 1–2 file/ngày, không đủ để đo thông lượng; không có khoá API FIRMS", "009, 011"),
         ("Airflow điều phối batch (dự kiến)", "script `chay_tat_ca.sh`", "không có việc chạy theo lịch; tiết kiệm RAM", "010"),
-        ("dự báo theo vùng (hướng phát triển)", "dự báo từng ô 1–3 ngày, huấn luyện bằng scikit-learn trên bản xuất batch",
+        ("dự báo theo vùng (hướng phát triển)", "dự báo từng ô cho ngày mai, tầm chọn bằng ACC ≥ 0,6 và skill score; huấn luyện bằng scikit-learn trên bản xuất batch",
          "chủ đề tài hỏi dự báo ngày mai; cụm đang chạy streaming thật nên không chạy thêm job MLlib", "012"),
     ], rong=[4.0, 4.2, 6.2, 1.6], co=10.5, can_so=False)
 
@@ -1045,14 +1065,14 @@ def chuong_5():
          "cháy, rõ nhất ở Tây Bắc mùa khô khi trễ 2 ngày (r = 0,219); (3) luồng Kafka + Structured Streaming chạy trên dữ liệu thật của NASA, cảnh báo ô vượt "
          "P95 khoảng 40 giây sau khi file có trên NASA (NASA mất 43–51 phút kể từ lúc chụp); khi phát lại, trễ trong hệ thống khoảng 5 giây và "
          "khớp batch 100% / 99,65%.")
-    gach("Dự báo cột CO từng ô cho 1–3 ngày tới, chạy lại sau mỗi lượt bay thật: trên test 2025 sai số thấp hơn mốc tốt nhất 13,4% (ngày mai), "
-         "4,4% (+2 ngày), 2,2% (+3 ngày).")
+    gach("Dự báo cột CO từng ô cho ngày mai, chạy lại sau mỗi lượt bay thật; tầm 1 ngày chọn bằng tiêu chí đặt trước (ACC ≥ 0,6 và skill score "
+         "chắc chắn trên 0): trên test 2025 ACC 0,65, sai số thấp hơn mốc tốt nhất 13,4%.")
     gach("Dashboard 9 màn đọc trực tiếp kết quả và mọi số đo của đồ án.")
     muc("5.2. Hạn chế")
     gach("Ngưỡng P95 tính từ 2024–2025: tháng 12/2026 khoảng 30% ô đất liền vượt ngưỡng, nên cảnh báo nhiều hơn ý nghĩa \"5% cao nhất\".")
     gach("Dữ liệu thật chỉ 1–2 file mỗi ngày quanh 13:30; ngoài khung giờ đó dashboard hiện lượt bay gần nhất và giờ dự kiến của lượt kế tiếp.")
     gach("Học máy cải thiện ít so với mốc khí hậu (GBT cùng ngày −1,3% RMSE); điểm cháy tại chỗ chỉ giải thích phần nhỏ biến động CO. Dự báo "
-         "+3 ngày chỉ hơn mốc 2,2% và gần như không báo trước được ô vượt P95 (1,5–3,1%); lúc huấn luyện thời tiết là số đo nên sai số thật có thể "
+         "chỉ đạt tiêu chí cho ngày mai (+2 ngày ACC 0,50) và gần như không báo trước được ô vượt P95 (1,5–3,1%); lúc huấn luyện thời tiết là số đo nên sai số thật có thể "
          "lớn hơn số test.")
     gach("Cụm chạy trên một máy, bốn DataNode chung một ổ đĩa: nhân bản chỉ minh hoạ cơ chế; các thí nghiệm hiệu năng chỉ chạy 1 lần mỗi cấu hình.")
     gach("Gộp theo micro-batch có thể chia đôi một quỹ đạo (6 cảnh báo thừa trên 1.715).")
@@ -1060,7 +1080,7 @@ def chuong_5():
     muc("5.3. Hướng phát triển")
     gach("Ngưỡng cập nhật theo năm hoặc theo cửa sổ trượt; đưa dữ liệu thật đã nhận vào batch hằng ngày (khi đó dùng Airflow cho phần chạy bù); "
          "điểm cháy qua API FIRMS nhiều lần trong ngày.")
-    gach("Mở rộng đặc trưng: điểm cháy vùng rộng hơn (Lào, Campuchia, Myanmar, ngược hướng gió), trễ 3–5 ngày, gió hướng về ô. Dự báo 1–3 ngày "
+    gach("Mở rộng đặc trưng: điểm cháy vùng rộng hơn (Lào, Campuchia, Myanmar, ngược hướng gió), trễ 3–5 ngày, gió hướng về ô. Dự báo ngày mai "
          "đã có (mục 4.3.4); bước tiếp là huấn luyện bằng thời tiết dự báo đã lưu (Historical Forecast) thay số đo, một mô hình phân loại riêng để "
          "báo trước ô vượt P95, và huấn luyện lại khi đủ năm 2026.")
     gach("Dùng cửa sổ theo thời gian quét (watermark) trong Structured Streaming để gộp đúng cả quỹ đạo.")
@@ -1119,7 +1139,7 @@ def phu_luc():
         ("Chạy cả pipeline (đã có dữ liệu)", "`bash pipeline/chay_tat_ca.sh --bo-qua-tai`"),
         ("Bản ngắn để trình diễn", "`bash pipeline/chay_tat_ca.sh --bo-qua-tai --giai-doan 04,app,kt`"),
         ("Bật / xem / tắt streaming", "`bash pipeline/infra/demo_stream.sh bat` · `trang_thai` · `tat`"),
-        ("Dự báo 1–3 ngày (PowerShell)", "`py -3.13 pipeline/du_bao/huan_luyen.py` (huấn luyện, ~1,5 phút) · `py -3.13 pipeline/du_bao/chay_nrt.py` "
+        ("Dự báo (PowerShell)", "`py -3.13 pipeline/du_bao/huan_luyen.py` (đánh giá 1–7 ngày, chọn tầm, ~4 phút) · `py -3.13 pipeline/du_bao/chay_nrt.py` "
          "(chạy trên dữ liệu thật; `bat_that` tự gọi sau mỗi lượt bay)"),
         ("Mở dashboard (PowerShell)", "`powershell -ExecutionPolicy Bypass -File .\\app\\chay.ps1` rồi mở http://127.0.0.1:8765"),
         ("Tắt cụm", "`bash pipeline/infra/tat.sh`"),
@@ -1133,7 +1153,7 @@ def phu_luc():
         ("`pipeline/infra/`", "bật/tắt cụm, cấu hình YARN, nộp job Spark, demo và thí nghiệm streaming"),
         ("`pipeline/jobs/`", "job Spark: chuyển Parquet, o_ngay, phân tích GĐ05, kiểm tra số dòng, kiểm chéo stream, xuất cho app"),
         ("`pipeline/stream/`", "producer dữ liệu thật (NRT), producer phát lại, consumer Structured Streaming"),
-        ("`pipeline/du_bao/`", "dự báo 1–3 ngày: đặc trưng, huấn luyện trên bản xuất batch, chạy trên dữ liệu thật sau mỗi lượt bay"),
+        ("`pipeline/du_bao/`", "dự báo: đặc trưng, huấn luyện và chọn tầm trên bản xuất batch, chạy trên dữ liệu thật sau mỗi lượt bay"),
         ("`pipeline/tools/`", "ghi và vẽ số đo, kiểm kê dữ liệu, vẽ kết quả, chụp minh chứng, dựng báo cáo và slide"),
         ("`pipeline/chay_tat_ca.sh`", "chạy cả pipeline một lệnh"),
         ("`app/`", "dashboard: API Starlette (`main.py`, `sources.py`), giao diện `web/`, test `tests/`"),

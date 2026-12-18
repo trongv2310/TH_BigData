@@ -1,8 +1,8 @@
-import {lineChart} from './charts.js';
+import {lineChart, skillChart} from './charts.js';
 import {attachMap, getBoundary, legend, mapMarkup} from './map.js';
 import {cardHead, dateLabel, empty, escapeHtml as e, get, heading, kpi, number, segment, table, timeLabel, wireSegment} from './ui.js';
 
-const horizons = [['1', 'Ngày mai'], ['2', '+2 ngày'], ['3', '+3 ngày']];
+const horizonName = h => Number(h) === 1 ? 'Ngày mai' : '+' + h + ' ngày';
 const regions = ['Cả nước', 'Hà Nội', 'TP.HCM', 'Tây Bắc', 'ĐBSCL'];
 const methods = {
   hgb: 'mô hình', giu_co_gan_nhat: 'giữ CO gần nhất', khi_hau_o_thang: 'khí hậu ô–tháng',
@@ -13,11 +13,14 @@ const pct = value => (value > 0 ? '−' : '+') + number(Math.abs(value), 1) + '%
 export async function forecast(main, query, signal) {
   const [data, boundary] = await Promise.all([get('forecast', signal), getBoundary()]);
   if (signal.aborted) return;
+  // chỉ các tầm đạt tiêu chí chọn tầm (huan_luyen.py); một tầm thì bỏ nút chọn
+  const horizons = (data.choice?.horizons || data.tests.map(test => test.h)).map(h => [String(h), horizonName(h)]);
   let horizon = horizons.some(([key]) => key === query.get('tam')) ? query.get('tam') : '1';
   let region = regions.includes(query.get('vung')) ? query.get('vung') : 'Cả nước';
   const run = data.run;
   main.innerHTML = heading('Dự báo cột CO', run ? 'Mốc ' + dateLabel(run.ngay_moc) + ' · chạy ' + timeLabel(run.chay_luc)
-    : 'Chưa chạy dự báo trên dữ liệu thật', run ? segment('Tầm dự báo', horizons, horizon) : '') + '<div id="forecast-body"></div>';
+    : 'Chưa chạy dự báo trên dữ liệu thật', !run ? '' : horizons.length > 1 ? segment('Tầm dự báo', horizons, horizon)
+    : '<span class="badge done">' + e(horizons[0]?.[1] || 'Ngày mai') + '</span>') + '<div id="forecast-body"></div>';
   const host = main.querySelector('#forecast-body');
   if (!run) {
     host.innerHTML = empty('Chưa có dự báo', 'Chạy: py -3.13 pipeline/du_bao/chay_nrt.py (cần dữ liệu thật từ demo_stream.sh bat_that)');
@@ -48,9 +51,9 @@ export async function forecast(main, query, signal) {
       '<div class="map-footer">' + legend() + '<span class="small muted"><span class="mark-key"></span> Ô dự báo vượt P95 ô–tháng</span></div></section>' +
       '<div class="stack"><section class="card">' + cardHead('Độ tin cậy theo tầm', 'Test cả năm 2025, RMSE mol/m², ô–ngày') +
       reliability(data.tests, horizon) +
-      '<p class="card-foot">Càng xa càng kém: ngày mai hơn mốc rõ, +3 ngày gần bằng mốc. Lúc test, thời tiết là số đo; chạy thật dùng dự báo nên sai số thật có thể lớn hơn một chút.' +
+      '<p class="card-foot">Lúc test, thời tiết là số đo; chạy thật dùng dự báo nên sai số thật có thể lớn hơn một chút.' +
       (test?.p95 ? ' Mô hình hay kéo về mức trung bình: trên test chỉ bắt được ' + number(test.p95.bat_duoc, 1) + '% ô–ngày thật sự vượt P95, nên xem bản đồ vượt ngưỡng như tín hiệu tham khảo.' : '') +
-      '</p></section></div></div>' +
+      '</p></section>' + why(data.choice) + '</div></div>' +
       '<section class="card spacer">' + cardHead('Theo vùng: đo thật rồi dự báo', 'Trung bình ô đất liền VN · mol/m²',
         '<label class="field"><span>Vùng</span><select id="forecast-region">' +
         regions.map(name => '<option' + (name === region ? ' selected' : '') + '>' + e(name) + '</option>').join('') + '</select></label>') +
@@ -65,6 +68,8 @@ export async function forecast(main, query, signal) {
       history.replaceState(null, '', '#du-bao?tam=' + horizon + '&vung=' + encodeURIComponent(region));
       chart();
     });
+    const skill = host.querySelector('#forecast-skill');
+    if (skill) skillChart(skill, data.choice.by_h, data.choice.acc_threshold);
     map = attachMap(host.querySelector('#forecast-map'), boundary);
     window.addEventListener('co-theme', map.render, {signal});
     signal.addEventListener('abort', map.destroy, {once: true});
@@ -100,7 +105,7 @@ export async function forecast(main, query, signal) {
     }
   }
 
-  wireSegment(main.querySelector('.page-head .segment'), value => {
+  if (horizons.length > 1) wireSegment(main.querySelector('.page-head .segment'), value => {
     horizon = value;
     history.replaceState(null, '', '#du-bao?tam=' + horizon + '&vung=' + encodeURIComponent(region));
     paint();
@@ -111,11 +116,20 @@ export async function forecast(main, query, signal) {
 function reliability(tests, current) {
   if (!tests.length) return empty('Chưa có số đánh giá', 'Chạy: py -3.13 pipeline/du_bao/huan_luyen.py');
   return table(['Tầm', 'Mô hình', 'Mốc tốt nhất', 'So với mốc'], tests.map(test => [
-    (String(test.h) === current ? '<b>' : '') + e(horizons[test.h - 1][1]) + (String(test.h) === current ? '</b>' : ''),
+    (String(test.h) === current ? '<b>' : '') + e(horizonName(test.h)) + (String(test.h) === current ? '</b>' : ''),
     e(number(test.model.rmse, 5)) + '<br><small class="muted">R² ' + e(number(test.model.r2, 2)) + '</small>',
     e(number(test.baseline.rmse, 5)) + '<br><small class="muted">' + e(methods[test.best_baseline] || test.best_baseline) + '</small>',
     '<span class="badge ' + (test.improvement_pct > 0 ? 'done' : 'bad') + '">' + e(pct(test.improvement_pct)) + '</span>',
   ]));
+}
+
+function why(choice) {
+  if (!choice) return '';
+  const first = choice.by_h.find(row => !row.passed);
+  const days = choice.N === 1 ? '1 ngày' : choice.N + ' ngày';
+  return '<section class="card">' + cardHead('Vì sao ' + days, 'ACC độ lệch so với khí hậu, test 2025') + '<div id="forecast-skill"></div>' +
+    '<p class="card-foot">Chỉ giữ tầm có ACC ≥ ' + number(choice.acc_threshold, 1) + ' và chắc chắn hơn mốc tốt nhất (cận dưới khoảng tin cậy 95% của SS > 0).' +
+    (first ? ' Từ ' + e(horizonName(first.h).toLowerCase()) + ' ACC còn ' + number(first.acc, 2) + ', dưới ngưỡng.' : '') + '</p></section>';
 }
 
 function checks(data, run) {

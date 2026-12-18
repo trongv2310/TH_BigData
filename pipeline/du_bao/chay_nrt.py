@@ -1,5 +1,5 @@
 """
-GĐ10: dự báo cột CO từng ô cho D+1, D+2, D+3 từ dữ liệu thật, D = hôm nay (giờ VN); CO gần nhất lấy trong D và 2 ngày trước.
+GĐ10: dự báo cột CO từng ô cho D+1 … D+N từ dữ liệu thật (N là tầm đạt tiêu chí, huan_luyen.py chọn và ghi vào mô hình), D = hôm nay (giờ VN); CO gần nhất lấy trong D và 2 ngày trước.
 
 Vào: CO NRTI theo lượt bay do consumer gom (data/app/stream/nrt/o_luot.jsonl), điểm cháy FIRMS 24 giờ (firms_24h.json),
      dự báo thời tiết Open-Meteo cho 137 điểm lưới 0,5° (cùng biến, cùng giờ 13:00 VN như lúc huấn luyện),
@@ -40,7 +40,6 @@ MO_HINH = GOC / "data" / "ket_qua" / "gd10" / "mo_hinh.joblib"
 DIEM_TT = GOC / "data" / "raw" / "open_meteo" / "thoi_tiet_0.5" / "diem_luoi.csv"
 API_DU_BAO = "https://api.open-meteo.com/v1/forecast"
 BIEN_TT = "temperature_2m,relative_humidity_2m,precipitation,surface_pressure,cloud_cover,wind_speed_10m,wind_direction_10m"
-TAM = (1, 2, 3)
 
 
 def doc_jsonl(p):
@@ -210,7 +209,8 @@ def main():
     F = np.zeros((3, NI, NJ), np.float32)
     F[2], nguon_chay = chay_24h()          # FIRMS 24 giờ ≈ điểm cháy của ngày mốc
     lop = {k: v[2] for k, v in dac_trung_moc(C, A, F, dat).items()}
-    ngay_dich = [moc + dt.timedelta(days=h) for h in TAM]
+    tam = bo["tam"]
+    ngay_dich = [moc + dt.timedelta(days=h) for h in tam]
     tt, nguon_tt = thoi_tiet_du_bao(ngay_dich)
     lat, lon = toa_do()
     oi, oj = np.nonzero(dat)
@@ -225,7 +225,7 @@ def main():
                "o": [[int(i), int(j)] for i, j in zip(oi, oj)],
                "co_gan": [None if not np.isfinite(x) else round(float(x), 6) for x in lop["co_gan"][oi, oj]],
                "tuoi": [int(x) for x in lop["tuoi"][oi, oj]], "tam": []}
-    for h, d in zip(TAM, ngay_dich):
+    for h, d in zip(tam, ngay_dich):
         sn, cn = mua_trong_nam(d)
         X = {k: lop[k][oi, oj] for k in lop}
         X.update(clim_dich=clim[d.month - 1][oi, oj], sin_ngay=np.full(len(oi), sn, np.float32),
@@ -246,6 +246,7 @@ def main():
             du = clim_d
         du = np.where(np.isfinite(clim_d), du, np.nan)      # ô chưa có khí hậu ô–tháng: không dự báo
         ng = bo["nguong"][d.month - 1][oi, oj]
+        du, ng = np.round(du, 6), np.round(ng, 6)          # so trên đúng số đã ghi ra file, để app đếm ô vượt khớp
         vuot = np.isfinite(du) & np.isfinite(ng) & (du > ng)
         luoi = np.full((NI, NJ), np.nan)
         luoi[oi, oj] = du

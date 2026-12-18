@@ -283,13 +283,17 @@ def run(base, selected_pages, live_stream=False, suffix="", output=None):
                     if route == "du-bao" and page.locator("#forecast-map").count():
                         expect(page.locator('#forecast-map canvas[data-ready="true"]')).to_be_visible()
                         expect(page.locator("#du-bao-chart svg")).to_be_visible()
-                        page.get_by_role("button", name="+3 ngày", exact=True).click()
-                        expect(page.get_by_role("button", name="+3 ngày", exact=True)).to_have_attribute("aria-pressed", "true")
-                        expect(page.locator("main .kpi-foot").first).to_contain_text("Tầm 3 ngày")
+                        expect(page.locator("#forecast-skill svg")).to_be_visible()
+                        buttons = page.locator(".page-head .segment button")
+                        if buttons.count() > 1:          # nhiều tầm đạt tiêu chí: thử chuyển sang tầm cuối rồi về ngày mai
+                            buttons.last.click()
+                            expect(buttons.last).to_have_attribute("aria-pressed", "true")
+                            page.get_by_role("button", name="Ngày mai", exact=True).click()
+                        else:
+                            expect(page.locator(".page-head")).to_contain_text("Ngày mai")
                         page.locator("#forecast-region").select_option("Hà Nội")
                         expect(page.locator("#du-bao-chart svg")).to_be_visible()
                         page.locator("#forecast-region").select_option("Cả nước")
-                        page.get_by_role("button", name="Ngày mai", exact=True).click()
                         expect(page.locator('#forecast-map canvas[data-ready="true"]')).to_be_visible()
                         page.evaluate("window.scrollTo(0, 0)")
                     if route == "ban-do":

@@ -29,7 +29,7 @@ Giả định thời lượng: khoảng 20 phút nói + 6 phút demo (QD môn kh
 | 18 | CO và điểm cháy: tương quan có độ trễ | Tống Văn Trọng | 45 |
 | 19 | K-Means: Việt Nam chia hai cụm Bắc – Nam | Tống Văn Trọng | 40 |
 | 20 | Hồi quy GBT và ngưỡng P95: phát hiện trung thực | Tống Văn Trọng | 50 |
-| 21 | Dự báo cột CO 1–3 ngày: hơn mốc, giảm dần theo tầm | Tống Văn Trọng | 50 |
+| 21 | Dự báo cột CO: chọn tầm bằng ACC ≥ 0,6, ra ngày mai | Tống Văn Trọng | 55 |
 | 22 | Kết quả chính: trả lời ba câu hỏi | Tống Văn Trọng | 50 |
 | 23 | Streaming gần thực: Kafka + Structured Streaming | Huỳnh Quang Sang | 50 |
 | 24 | Streaming khi phát lại: độ trễ, thông lượng, kiểm chéo | Huỳnh Quang Sang | 50 |
@@ -41,11 +41,11 @@ Giả định thời lượng: khoảng 20 phút nói + 6 phút demo (QD môn kh
 
 | Người | Thời gian nói | Ghi chú |
 |---|---|---|
-| Tống Văn Trọng | 6 phút 20 giây |  |
+| Tống Văn Trọng | 6 phút 25 giây |  |
 | Hồ Sĩ Khải | 5 phút 35 giây |  |
 | Cao Hải Đăng | 4 phút 30 giây |  |
 | Huỳnh Quang Sang | 4 phút 20 giây | + demo ~6 phút 45 giây |
-| **Tổng** | **20 phút 45 giây** | + demo |
+| **Tổng** | **20 phút 50 giây** | + demo |
 
 ## 2. Lời nói từng slide
 
@@ -129,9 +129,9 @@ Mỗi ô đất liền là một vector 12 giá trị CO theo tháng cộng mậ
 
 Mô hình GBT ước lượng CO ô–ngày, huấn luyện năm 2024, kiểm tra cả năm 2025, so với hai mốc. GBT chỉ giảm sai số 1,3 phần trăm so với mốc khí hậu ô–tháng; đặc trưng quan trọng nhất chính là khí hậu ô–tháng, 0,57, còn các đặc trưng điểm cháy đều dưới 0,015. Ngưỡng P95 cũng vậy: ô–ngày vượt ngưỡng có cháy gần 48,1 phần trăm so với 43,1 phần trăm ở ô thường. Nhóm không chỉnh số mà trình bày đây là phát hiện: mùa và vị trí giải thích phần lớn cột CO, điểm cháy tại chỗ chỉ giải thích phần nhỏ; có thể do khói từ ngoài khung như Lào, Myanmar, chưa kiểm chứng.
 
-**Slide 21 · Dự báo cột CO 1–3 ngày: hơn mốc, giảm dần theo tầm** · Tống Văn Trọng · ~50 s
+**Slide 21 · Dự báo cột CO: chọn tầm bằng ACC ≥ 0,6, ra ngày mai** · Tống Văn Trọng · ~55 s
 
-Mô hình GĐ05 chỉ ước lượng CO cùng ngày nên chưa dự báo được. Nhóm làm thêm dự báo cho ngày mai, hai và ba ngày tới: mỗi tầm một mô hình HistGradientBoosting, chỉ dùng thứ đã biết hôm nay: CO đo gần nhất của ô và độ lệch so với khí hậu, độ lệch vùng quanh, điểm cháy hôm nay, mùa và thời tiết dự báo. Train 2024, test cả năm 2025, so với ba mốc. Ngày mai sai số thấp hơn mốc tốt nhất 13,4 phần trăm, hai ngày 4,4, ba ngày chỉ còn 2,2 phần trăm, nên độ tin cậy giảm rõ theo tầm. Mô hình cũng kéo về mức trung bình nên chỉ bắt được vài phần trăm ô thật sự vượt P95. Dự báo chạy lại sau mỗi lượt bay thật; hôm nay mốc 18/12 cho ra 19, 20 và 21/12.
+Mô hình GĐ05 chỉ ước lượng CO cùng ngày nên chưa dự báo được. Nhóm làm thêm dự báo từng ô: mỗi tầm một mô hình HistGradientBoosting, chỉ dùng thứ đã biết hôm nay, train 2024, test cả năm 2025. Dự báo bao nhiêu ngày thì nhóm không đặt tay: trước khi chạy, nhóm đặt tiêu chí là một tầm chỉ được giữ nếu tương quan độ lệch ACC từ 0,6 trở lên, mốc ECMWF dùng cho tầm dự báo còn kỹ năng, và chắc chắn hơn mốc tốt nhất, tức cận dưới khoảng tin cậy 95 phần trăm của skill score lớn hơn 0. Thử từ 1 tới 7 ngày: ngày mai ACC 0,65, skill score 0,25; sang ngày thứ hai ACC chỉ còn 0,50, dưới ngưỡng; từ ngày thứ năm mô hình thua cả khí hậu. Nên hệ thống chỉ dự báo ngày mai. Dự báo chạy lại sau mỗi lượt bay thật.
 
 **Slide 22 · Kết quả chính: trả lời ba câu hỏi** · Tống Văn Trọng · ~50 s
 
@@ -147,15 +147,15 @@ Em là Sang, em trình bày nhánh streaming. Producer cứ 10 phút hỏi NASA,
 
 **Slide 25 · Dashboard: 9 màn, đọc thẳng kết quả Spark** · Huỳnh Quang Sang · ~40 s
 
-Dashboard viết bằng Starlette và JavaScript thuần, đọc thẳng các bảng Parquet mà Spark xuất ra và file số đo. Có chín màn: tổng quan, bản đồ CO, xu hướng, CO và điểm cháy, phân tích và học máy, gần thời gian thực, dự báo 1–3 ngày, hệ thống Big Data và nhật ký. Bên trái là bản đồ lưới 0,1 độ, có Hoàng Sa và Trường Sa. Bên phải là màn gần thời gian thực ở chế độ dữ liệu thật: giờ chụp của lượt bay gần nhất, bản đồ cột CO lượt bay đó, ô vượt ngưỡng viền đỏ, điểm cháy 24 giờ, độ trễ và giờ dự kiến của lượt kế tiếp. Nút ở góc chuyển sang chế độ phát lại.
+Dashboard viết bằng Starlette và JavaScript thuần, đọc thẳng các bảng Parquet mà Spark xuất ra và file số đo. Có chín màn: tổng quan, bản đồ CO, xu hướng, CO và điểm cháy, phân tích và học máy, gần thời gian thực, dự báo ngày mai, hệ thống Big Data và nhật ký. Bên trái là bản đồ lưới 0,1 độ, có Hoàng Sa và Trường Sa. Bên phải là màn gần thời gian thực ở chế độ dữ liệu thật: giờ chụp của lượt bay gần nhất, bản đồ cột CO lượt bay đó, ô vượt ngưỡng viền đỏ, điểm cháy 24 giờ, độ trễ và giờ dự kiến của lượt kế tiếp. Nút ở góc chuyển sang chế độ phát lại.
 
 **Slide 26 · Hạn chế và hướng phát triển** · Huỳnh Quang Sang · ~45 s
 
-Về hạn chế: ngưỡng P95 tính từ 2024–2025 nên tháng 12/2026 có khoảng 30 phần trăm ô vượt; cụm chạy trên một máy nên bốn DataNode chủ yếu minh hoạ cơ chế; thí nghiệm hiệu năng mới đo một lần mỗi cấu hình; học máy khiêm tốn, dự báo ba ngày chỉ hơn mốc 2,2 phần trăm; và mây che làm trung bình chỉ 44 phần trăm ô đất liền có dữ liệu mỗi ngày. Hướng phát triển gần nhất là ngưỡng cập nhật theo năm và đưa dữ liệu thật vào batch hằng ngày; tiếp theo là điểm cháy qua API, điểm cháy vùng rộng hơn và một mô hình riêng để báo trước ô vượt ngưỡng, cửa sổ theo thời gian quét và cụm nhiều máy thật.
+Về hạn chế: ngưỡng P95 tính từ 2024–2025 nên tháng 12/2026 có khoảng 30 phần trăm ô vượt; cụm chạy trên một máy nên bốn DataNode chủ yếu minh hoạ cơ chế; thí nghiệm hiệu năng mới đo một lần mỗi cấu hình; học máy khiêm tốn, dự báo chỉ đạt tiêu chí cho ngày mai; và mây che làm trung bình chỉ 44 phần trăm ô đất liền có dữ liệu mỗi ngày. Hướng phát triển gần nhất là ngưỡng cập nhật theo năm và đưa dữ liệu thật vào batch hằng ngày; tiếp theo là điểm cháy qua API, điểm cháy vùng rộng hơn và một mô hình riêng để báo trước ô vượt ngưỡng, cửa sổ theo thời gian quét và cụm nhiều máy thật.
 
 **Slide 27 · Đối chiếu tiêu chí môn và kết luận** · Huỳnh Quang Sang · ~40 s
 
-Em xin tổng kết bằng sáu tiêu chí chấm của môn. Mỗi tiêu chí đều có minh chứng chạy thật: HDFS bốn DataNode và Spark trên YARN cho lưu trữ, xử lý phân tán; Spark SQL, tương quan, K-Means, GBT, P95, Structured Streaming và dự báo 1–3 ngày cho mô hình xử lý; bản đồ, biểu đồ và dashboard cho trực quan. Ba câu hỏi ban đầu đều có câu trả lời bằng số, toàn bộ chạy lại được bằng một lệnh, và mọi số trong báo cáo tra được về file số đo.
+Em xin tổng kết bằng sáu tiêu chí chấm của môn. Mỗi tiêu chí đều có minh chứng chạy thật: HDFS bốn DataNode và Spark trên YARN cho lưu trữ, xử lý phân tán; Spark SQL, tương quan, K-Means, GBT, P95, Structured Streaming và dự báo ngày mai cho mô hình xử lý; bản đồ, biểu đồ và dashboard cho trực quan. Ba câu hỏi ban đầu đều có câu trả lời bằng số, toàn bộ chạy lại được bằng một lệnh, và mọi số trong báo cáo tra được về file số đo.
 
 **Slide 28 · Demo chạy thật** · Huỳnh Quang Sang · ~20 s
 
@@ -176,7 +176,7 @@ Lệnh lấy từ `docs/HUONG_DAN_DEMO.md`. Lệnh `bash` gõ trong cửa sổ U
 | 2. Luồng dữ liệu thật | 30 s | Ubuntu: `bash pipeline/infra/demo_stream.sh trang_thai`: chế độ `nrt`, lần hỏi NASA gần nhất, lượt bay thật gần nhất (giờ chụp, số điểm ảnh, cảnh báo), lượt kế tiếp dự kiến. Nói: producer cứ 10 phút hỏi NASA, file mới thì tải và gửi Kafka. |
 | 3. YARN | 20 s | Mở http://localhost:8088: ứng dụng `co_vetinh_stream_canh_bao` RUNNING. |
 | 4. Dashboard, Gần thời gian thực → Dữ liệu thật | 90 s | http://127.0.0.1:8765 → Gần thời gian thực, nút **Dữ liệu thật** ở góc phải. Chỉ: giờ chụp của lượt bay gần nhất (giờ VN), bản đồ cột CO lượt bay đó, viền đỏ là ô đất liền vượt P95, chấm vàng là điểm cháy FIRMS 24 giờ; bảng cảnh báo; trễ NASA ~45 phút và trễ xử lý ~40 giây; dòng "Lượt kế tiếp (ước tính)". Đổi ô "Lượt bay" sang ngày trước. Nói rõ: tháng 12 năm nay ~30% ô vượt ngưỡng 2024–2025, bản gần thực khớp bản OFFL nên không phải lỗi nguồn. |
-| 5. Dự báo 1–3 ngày | 30 s | Dashboard → Dự báo 1–3 ngày. Chỉ: ngày mốc và giờ chạy (tự chạy lại sau mỗi lượt bay thật), bản đồ ô dự báo vượt P95 của ngày mai; bấm **+3 ngày** cho thấy bảng Độ tin cậy theo tầm: ngày mai hơn mốc 13,4%, +3 ngày chỉ 2,2%. Biểu đồ vùng: đường đo thật nối sang 3 ngày dự báo. Bảng Dự báo so với thực tế: dự báo phát hôm trước so với lượt bay đã đo. |
+| 5. Dự báo ngày mai | 30 s | Dashboard → Dự báo. Chỉ: ngày mốc và giờ chạy (tự chạy lại sau mỗi lượt bay thật), bản đồ ô dự báo vượt P95 của ngày mai; khối **Vì sao 1 ngày**: ACC theo tầm 1–7 ngày, chỉ ngày mai trên vạch 0,6 (0,65; +2 ngày 0,50). Biểu đồ vùng: đường đo thật nối sang ngày dự báo. Bảng Dự báo so với thực tế: dự báo phát hôm trước so với lượt bay đã đo. |
 | 6. Spark UI | 45 s | Link in ở dòng cuối `bat_that` (không dùng localhost:4040) → tab Structured Streaming: các micro-batch khi lượt bay vào (vài chục nghìn bản ghi một lúc), thời gian mỗi batch. |
 | 7. Kết quả batch trên dashboard | 60 s | Màn Bản đồ CO (kéo thanh thời gian, bật Điểm cháy FIRMS; chỉ Hoàng Sa, Trường Sa; nút "Dữ liệu thật" xem các ngày gần thực), màn Phân tích & ML (cụm, hồi quy, P95). |
 | 8. Phát lại (nếu còn thời gian) | 60 s | Ubuntu: `bash pipeline/infra/demo_stream.sh bat` (~35 s, tự dừng chế độ thật). Dashboard chọn **Phát lại**: độ trễ ~10 s, thông lượng, kiểm chéo 100% / 99,65%. Nói: giờ quét là của tháng 03/2025. |
@@ -257,10 +257,14 @@ Kiểm chéo 03/2025: 1.709 cảnh báo batch đều có trong stream (100%); st
 
 Đo 3 mức trên 2 năm: 0,05° chỉ 1,01 điểm ảnh/ô, 98,7% ô chỉ 1 điểm; 0,1° có 1,98 điểm/ô, 25,9% ô 1 điểm; 0,25° chỉ 1.147 ô/ngày, quá thô (QD-005).
 
-**16. Dự báo ngày mai tin được tới đâu?**
+**16. Vì sao dự báo 1 ngày?**
 
-Trên test cả năm 2025, RMSE ngày mai 0,00492 mol/m², thấp hơn mốc tốt nhất 13,4%; +2 ngày hơn 4,4%; +3 ngày chỉ 2,2%, tức sau 2–3 ngày gần bằng mốc. Số test hơi lạc quan vì lúc test dùng thời tiết đo thay dự báo; bỏ hẳn thời tiết thì sai số chỉ tăng 0,9–3,8%, nên phần lạc quan không quá mức đó. Mô hình kéo về mức trung bình nên báo trước ô vượt P95 rất kém (trúng 1,5–3,1%). Mọi dự báo phát ra đều được lưu; lần kiểm đầu: dự báo phát 12:38 cho 18/12 có RMSE 0,00427 trên 439 ô đo được, giữ CO gần nhất 0,00611; một ngày nên chỉ là một điểm kiểm tra (QD-012).
+Nhóm đặt tiêu chí trước khi chạy: một tầm chỉ giữ nếu ACC (tương quan giữa độ lệch dự báo và độ lệch thật so với khí hậu) từ 0,6 trở lên, mốc ECMWF dùng để đo tầm dự báo còn kỹ năng, và chắc chắn hơn mốc tốt nhất (cận dưới khoảng tin cậy 95% của skill score > 0, bootstrap theo ngày). Thử 1–7 ngày trên cả năm 2025: ngày mai ACC 0,65, SS 0,25 (0,21–0,29); +2 ngày ACC chỉ 0,50 vì độ lệch CO tắt nhanh (tự tương quan 0,64 sau 1 ngày, 0,49 sau 3 ngày); từ +5 ngày mô hình thua cả khí hậu. Nên chỉ dự báo ngày mai (QD-012, hình 10-tam-du-bao).
 
-**17. Bản đồ có Hoàng Sa, Trường Sa không?**
+**17. Dự báo ngày mai tin được tới đâu?**
+
+Trên test cả năm 2025, RMSE ngày mai 0,00492 mol/m², thấp hơn mốc tốt nhất 13,4%, ACC 0,65. Số test hơi lạc quan vì lúc test dùng thời tiết đo thay dự báo; bỏ hẳn thời tiết thì sai số ngày mai chỉ tăng 1,5%, nên phần lạc quan không quá mức đó. Mô hình kéo về mức trung bình nên báo trước ô vượt P95 rất kém (trúng 1,5–3,1%). Mọi dự báo phát ra đều được lưu; lần kiểm đầu: dự báo phát 12:38 cho 18/12 có RMSE 0,00427 trên 439 ô đo được, giữ CO gần nhất 0,00611; một ngày nên chỉ là một điểm kiểm tra (QD-012).
+
+**18. Bản đồ có Hoàng Sa, Trường Sa không?**
 
 Mọi bản đồ (hình báo cáo và dashboard) đều đánh dấu QĐ. Hoàng Sa, QĐ. Trường Sa (Việt Nam). Khung dữ liệu lon 102,1–109,5 chưa phủ tới hai quần đảo nên đánh dấu vị trí.

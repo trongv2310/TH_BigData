@@ -113,3 +113,28 @@ export function bars(items, digits = 2) {
     '%;--series:' + (item.color || 'var(--accent-strong)') + '"></div></div><strong>' +
     number(item.value, digits) + (item.unit ? ' ' + e(item.unit) : '') + '</strong></div>').join('') + '</div>';
 }
+
+export function skillChart(node, rows, threshold) {
+  // ACC theo tầm: đường mô hình, đường giữ CO gần nhất, vạch ngưỡng; cột nền tô các tầm đạt tiêu chí
+  const box = {w: 360, h: 190, left: 38, top: 12, right: 12, bottom: 34};
+  const {w, h, left, top, right, bottom} = box;
+  const n = rows.length;
+  const step = (w - left - right) / n;
+  const x = i => left + step * (i + .5);
+  const y = value => top + (h - top - bottom) * (1 - Math.max(0, Math.min(1, value)));
+  const grid = [0, .2, .4, .6, .8, 1].map(value => '<path class="chart-grid" d="M' + left + ' ' + y(value) + 'H' + (w - right) + '"/>' +
+    '<text class="chart-label" x="' + (left - 6) + '" y="' + (y(value) + 4) + '" text-anchor="end">' + number(value, 1) + '</text>').join('');
+  const shade = rows.map((row, i) => row.passed ? '<rect x="' + (left + step * i + 1) + '" y="' + top + '" width="' + (step - 2) +
+    '" height="' + (h - top - bottom) + '" fill="var(--accent-wash)"/>' : '').join('');
+  const line = (key, color, dash) => '<path d="' + rows.map((row, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(row[key])).join('') +
+    '" fill="none" stroke="' + color + '" stroke-width="2.4"' + (dash ? ' stroke-dasharray="5 4"' : '') + '/>' +
+    rows.map((row, i) => '<circle cx="' + x(i) + '" cy="' + y(row[key]) + '" r="3.2" fill="' + color + '"><title>+' + row.h + ' ngày: ACC ' +
+      number(row[key], 2) + '</title></circle>').join('');
+  const labels = rows.map((row, i) => '<text class="chart-label" x="' + x(i) + '" y="' + (h - bottom + 16) + '" text-anchor="middle">' +
+    (row.h === 1 ? 'Mai' : '+' + row.h) + '</text>').join('') +
+    '<text class="chart-label" x="' + (w + left) / 2 + '" y="' + (h - 3) + '" text-anchor="middle">Tầm dự báo (ngày)</text>';
+  const limit = '<path d="M' + left + ' ' + y(threshold) + 'H' + (w - right) + '" stroke="var(--red)" stroke-width="1.6" stroke-dasharray="6 4"/>' +
+    '<text class="chart-label" x="' + (w - right - 4) + '" y="' + (y(threshold) - 5) + '" text-anchor="end" fill="var(--red)">ngưỡng ' + number(threshold, 1) + '</text>';
+  node.innerHTML = seriesLegend([{name: 'Mô hình'}, {name: 'Giữ CO gần nhất'}]) +
+    chartFrame(box, 'ACC theo tầm dự báo', shade + grid + limit + line('acc_persistence', 'var(--blue)', true) + line('acc', 'var(--accent-strong)') + labels);
+}

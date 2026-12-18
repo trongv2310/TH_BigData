@@ -27,6 +27,12 @@ class ProjectApi(unittest.TestCase):
         self.assertEqual(self.client.get("/api/map/slice?period=2025-02-29").status_code, 422)
         self.assertEqual(self.client.get("/api/map/cell/152/0").status_code, 422)
 
+    def test_static_files_are_revalidated(self):
+        for path in ("/", "/assets/app.js", "/assets/forecast.js"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["cache-control"], "no-cache")
+
     def test_paged_and_filtered_metrics(self):
         catalog = self.client.get("/api/metrics/catalog").json()
         if not catalog["count"]:
@@ -101,8 +107,11 @@ class ProjectApi(unittest.TestCase):
         data = self.client.get("/api/forecast").json()
         if not data["available"] or not data["evaluated"]:
             self.skipTest("Cần mô hình GĐ10 và một lần chạy dự báo thật.")
-        self.assertEqual([item["h"] for item in data["run"]["horizons"]], [1, 2, 3])
-        self.assertEqual([test["h"] for test in data["tests"]], [1, 2, 3])
+        horizons = data["choice"]["horizons"]
+        self.assertEqual(horizons, list(range(1, data["choice"]["N"] + 1)))
+        self.assertEqual([item["h"] for item in data["run"]["horizons"]], horizons)
+        self.assertEqual([test["h"] for test in data["tests"]], horizons)
+        self.assertEqual([row["h"] for row in data["choice"]["by_h"]], list(range(1, 8)))
         for item in data["run"]["horizons"]:
             slice_ = self.client.get("/api/forecast/map", params={"h": item["h"]}).json()
             self.assertEqual(slice_["day"], item["ngay_dich"])
