@@ -6,19 +6,23 @@ GĐ08: dựng báo cáo Word của đồ án từ nhật ký, QD, hình đã v�
 
 Sửa câu chữ hay số liệu thì sửa ở đây rồi chạy lại; không sửa tay file .docx (lần dựng sau sẽ ghi đè).
 Mọi số lấy từ docs/nhat-ky/00–06 và metrics/so_do.jsonl.
+
+Trình bày theo file mẫu báo cáo của khoa (biến môi trường MAU_WORD, mặc định CNTT-KLCN233.docx ở thư mục KLCN, nằm ngoài repo):
+mở mẫu, giữ styles, đánh số đa cấp, khung bìa, lề và số trang; xoá nội dung của mẫu rồi đổ nội dung đồ án vào bằng style của mẫu.
 """
 import argparse
-import io
+import copy
+import os
+import re
 import sys
 from pathlib import Path
 
 from docx import Document
-from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_LINE_SPACING
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Cm, Pt, RGBColor
+from docx.shared import Cm, Pt
 from PIL import Image
 
 GOC = Path(__file__).resolve().parents[2]
@@ -39,83 +43,121 @@ DU_BAO_THAT_BC = ("Chạy trên dữ liệu thật (`pipeline/du_bao/chay_nrt.py
                   "ghi đè, để khi ngày đích có lượt bay thì so được dự báo với số đo; dashboard có màn Dự báo cho phần này.")
 MC = HINH / "minh-chung"
 RA = GOC / "docs" / "bao-cao" / "Nhom7_BaoCao_DoAn_BigData_CO.docx"
-SLIDE_DE_XUAT = GOC / "SlideDeXuat" / "Slide_DeXuat_DoAn_BigData_CO_VeTinh.pptx"
 
 TEN_DE_TAI = ("XÂY DỰNG HỆ THỐNG BIG DATA GIÁM SÁT KHÍ CO VÀ ĐIỂM CHÁY TRÊN LÃNH THỔ VIỆT NAM "
               "THEO THỜI GIAN GẦN THỰC TỪ DỮ LIỆU VỆ TINH")
 NHOM = [("Hồ Sĩ Khải", "2001230365"), ("Tống Văn Trọng", "2001230990"),
         ("Cao Hải Đăng", "2001230174"), ("Huỳnh Quang Sang", "2001230757")]
-XANH = RGBColor(0x0B, 0x4A, 0x8F)
+MAU = Path(os.environ.get("MAU_WORD", r"F:\HK1_Nam04\KLCN\BAO_CAO_WORD\BaoCaoKLCN\CNTT-KLCN233.docx"))
+RONG_CHU = 9071                      # bề rộng vùng chữ của mẫu (dxa): A4, lề trái 3 cm, phải 2 cm
 
-doc = Document()
+doc = Document(str(MAU))
 chuong = 0
 dem_hinh = 0
 dem_bang = 0
+SECT = {}                            # kiểu section của mẫu: dau (số La Mã từ i, có chân trang), roman, c1 (số từ 1), thuong
+section_mo = None                    # kiểu của section đang viết, đóng lại khi sang tiêu đề cấp 1 kế tiếp
 
 
-# ---------------------------------------------------------------- định dạng chung
-def dat_font(style, ten="Times New Roman", co=13, dam=None, nghieng=None, mau=None):
-    style.font.name = ten
-    style.font.size = Pt(co)
-    if dam is not None:
-        style.font.bold = dam
-    if nghieng is not None:
-        style.font.italic = nghieng
-    if mau is not None:
-        style.font.color.rgb = mau
-    rpr = style.element.get_or_add_rPr()
-    rfonts = rpr.find(qn("w:rFonts"))
-    if rfonts is None:
-        rfonts = OxmlElement("w:rFonts")
-        rpr.append(rfonts)
-    for k in ("w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"):
-        rfonts.set(qn(k), ten)
-    for k in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):   # font theo theme đè lên font đặt tay
-        if rfonts.get(qn(k)) is not None:
-            del rfonts.attrib[qn(k)]
+# ---------------------------------------------------------------- nền mẫu
+def chu_cua(el):
+    return "".join(t.text or "" for t in el.iter(qn("w:t")))
 
 
-def cai_dat_kieu():
-    sec = doc.sections[0]
-    sec.page_width, sec.page_height = Cm(21), Cm(29.7)
-    sec.left_margin, sec.right_margin = Cm(3), Cm(2)
-    sec.top_margin, sec.bottom_margin = Cm(2), Cm(2)
-    st = doc.styles
-    dat_font(st["Normal"])
-    pf = st["Normal"].paragraph_format
-    pf.line_spacing = 1.3
-    pf.space_after = Pt(6)
-    for ten, co, can in (("Heading 1", 15, WD_ALIGN_PARAGRAPH.CENTER), ("Heading 2", 13.5, None), ("Heading 3", 13, None)):
-        h = st[ten]
-        dat_font(h, co=co, dam=True, nghieng=(ten == "Heading 3"), mau=RGBColor(0, 0, 0))
-        h.paragraph_format.space_before = Pt(12 if ten != "Heading 1" else 0)
-        h.paragraph_format.space_after = Pt(8 if ten != "Heading 1" else 18)
-        h.paragraph_format.keep_with_next = True
-        h.paragraph_format.line_spacing = 1.2
-        if can is not None:
-            h.paragraph_format.alignment = can
-    for ten in ("Chu thich hinh", "Chu thich bang"):
-        s = st.add_style(ten, 1)
-        s.base_style = st["Normal"]
-        dat_font(s, co=12, nghieng=(ten == "Chu thich hinh"), dam=(ten == "Chu thich bang"))
-        s.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        s.paragraph_format.space_after = Pt(10 if ten == "Chu thich hinh" else 4)
-        s.paragraph_format.space_before = Pt(2 if ten == "Chu thich hinh" else 8)
-        s.paragraph_format.keep_with_next = ten == "Chu thich bang"
-    for ten in ("TOC 1", "TOC 2", "TOC 3"):
-        try:
-            dat_font(st[ten], co=13)
-            st[ten].paragraph_format.space_after = Pt(2)
-            st[ten].paragraph_format.line_spacing = 1.15
-        except KeyError:
-            pass
-    ma = st.add_style("Ma nguon", 1)
-    dat_font(ma, ten="Consolas", co=8)
-    ma.paragraph_format.space_after = Pt(0)
-    ma.paragraph_format.line_spacing = 1.0
-    ma.paragraph_format.left_indent = Cm(0.3)
+def nen_mau():
+    """Giữ hai trang bìa của mẫu, lấy các kiểu section của mẫu, xoá phần còn lại của thân mẫu."""
+    than = doc.element.body
+    con = list(than.iterchildren())
+    ngat = [i for i, el in enumerate(con) if el.tag == qn("w:p") and el.find(qn("w:pPr") + "/" + qn("w:sectPr")) is not None]
+
+    def sect(i):
+        return copy.deepcopy(con[i].find(qn("w:pPr") + "/" + qn("w:sectPr")))
+    # thứ tự section của mẫu: bìa chính, bìa phụ, lời cảm ơn (La Mã từ i, có chân trang), các trang đầu (La Mã),
+    # chương 1 (số Ả Rập từ 1), các chương sau (đánh tiếp)
+    SECT["dau"] = sect(ngat[2])
+    SECT["roman"] = sect(ngat[3])
+    SECT["c1"] = sect(ngat[9])
+    SECT["thuong"] = sect(ngat[10])
+    for el in con[ngat[1] + 1:]:
+        if el.tag != qn("w:sectPr"):
+            than.remove(el)
+    than.replace(than.find(qn("w:sectPr")), copy.deepcopy(SECT["thuong"]))
+    sua_bia(con[:ngat[0] + 1])
+    sua_bia(con[ngat[0] + 1:ngat[1] + 1])
+    cp = doc.core_properties
+    cp.author = cp.last_modified_by = "Nhóm 7 - 14DHTH05"
+    cp.title = TEN_DE_TAI
+    cp.subject = "Báo cáo đồ án môn Thực hành Big Data"
+    cp.keywords = cp.comments = cp.category = ""
+    cp.revision = 1
 
 
+def dat_chu(p, *manh):
+    """Ghi lần lượt các mảnh chữ vào các run có w:t của đoạn p (giữ định dạng run của mẫu), run thừa để trống."""
+    runs = [r for r in p.iter(qn("w:r")) if r.find(qn("w:t")) is not None]
+    for i, r in enumerate(runs):
+        t = r.find(qn("w:t"))
+        t.text = manh[i] if i < len(manh) else ""
+        t.set(qn("xml:space"), "preserve")
+
+
+def sua_bia(ds):
+    """Thay chữ trên bìa mẫu bằng thông tin đồ án; giữ khung, logo, cỡ chữ và vị trí của mẫu."""
+    sv = []
+    for el in ds:
+        if el.tag != qn("w:p"):
+            continue
+        t = chu_cua(el)
+        if t == "KHÓA LUẬN CỬ NHÂN":
+            dat_chu(el, "BÁO CÁO ĐỒ ÁN MÔN")
+        elif t == "ĐỊNH HƯỚNG TÍCH HỢP":
+            dat_chu(el, "THỰC HÀNH BIG DATA")
+        elif t.startswith("ĐỀ TÀI:"):
+            dat_chu(el, "ĐỀ TÀI: ", TEN_DE_TAI)
+            sau = el.getnext()       # đề tài đồ án dài hơn đề tài mẫu một dòng: bớt một dòng trống để bìa vẫn một trang
+            if sau is not None and sau.tag == qn("w:p") and not chu_cua(sau):
+                sau.getparent().remove(sau)
+        elif t.startswith("Giảng viên hướng dẫn"):
+            dat_chu(el, "Giảng viên hướng dẫn", ": ", "Trương Trung Tín")
+            lop = copy.deepcopy(el)
+            dat_chu(lop, "Lớp", ": ", "14DHTH05 - Nhóm 7")
+            el.addnext(lop)
+        elif t.startswith("TP."):
+            dat_chu(el, "TP.  Hồ Chí Minh, tháng 12  -  2026")
+        elif re.match(r"\d{10} ", t):
+            sv.append(el)
+    while len(sv) < len(NHOM):
+        moi = copy.deepcopy(sv[-1])
+        sv[-1].addnext(moi)
+        sv.append(moi)
+    for el, (ten, mssv) in zip(sv, NHOM):
+        dat_chu(el, f"{mssv} ", "-", f" {ten}")
+
+
+def het_section():
+    """Đóng section đang viết bằng một đoạn mang sectPr của mẫu (Word sang trang mới, đổi kiểu số trang nếu cần)."""
+    global section_mo
+    if section_mo is None:
+        return
+    p = doc.add_paragraph(style="word")
+    p.paragraph_format.first_line_indent = Cm(0)
+    p._p.get_or_add_pPr().append(copy.deepcopy(SECT[section_mo]))
+    section_mo = None
+
+
+def ket_thuc():
+    """Section cuối dùng sectPr của thân tài liệu; bỏ ảnh của mẫu không còn dùng để file không mang theo ảnh khoá luận mẫu."""
+    global section_mo
+    than = doc.element.body
+    than.replace(than.find(qn("w:sectPr")), copy.deepcopy(SECT[section_mo]))
+    section_mo = None
+    dung = set(re.findall(r'r:(?:embed|id|link)="(rId\d+)"', doc.element.xml))
+    for rid, rel in list(doc.part.rels.items()):
+        if (rel.reltype.endswith("/image") or rel.reltype.endswith("/hyperlink")) and rid not in dung:
+            doc.part.rels.pop(rid)
+
+
+# ---------------------------------------------------------------- đoạn, tiêu đề, hình, bảng theo style của mẫu
 def truong(p, ma_truong, chu_cho=""):
     """Chèn một trường Word (TOC, PAGE...) vào đoạn p."""
     r = p.add_run()
@@ -138,20 +180,13 @@ def truong(p, ma_truong, chu_cho=""):
     return p
 
 
-def to_nen(o, mau):
-    tcpr = o._tc.get_or_add_tcPr()
-    shd = OxmlElement("w:shd")
-    shd.set(qn("w:val"), "clear")
-    shd.set(qn("w:color"), "auto")
-    shd.set(qn("w:fill"), mau)
-    tcpr.append(shd)
-
-
 def doan(chu="", dam=False, nghieng=False, can=WD_ALIGN_PARAGRAPH.JUSTIFY, co=None, thut=True, sau=None):
-    p = doc.add_paragraph()
-    p.alignment = can
-    if thut and can == WD_ALIGN_PARAGRAPH.JUSTIFY:
-        p.paragraph_format.first_line_indent = Cm(1)
+    """Đoạn thân bài: style `word` của mẫu (TNR 13, giãn 1,5 dòng, thụt đầu dòng 1 cm, căn đều)."""
+    p = doc.add_paragraph(style="word")
+    if can != WD_ALIGN_PARAGRAPH.JUSTIFY:
+        p.alignment = can
+    if not thut or can != WD_ALIGN_PARAGRAPH.JUSTIFY:
+        p.paragraph_format.first_line_indent = Cm(0)
     them_chu(p, chu, dam, nghieng, co)
     if sau is not None:
         p.paragraph_format.space_after = Pt(sau)
@@ -160,7 +195,6 @@ def doan(chu="", dam=False, nghieng=False, can=WD_ALIGN_PARAGRAPH.JUSTIFY, co=No
 
 def them_chu(p, chu, dam=False, nghieng=False, co=None):
     """**đậm** và `mã` trong chuỗi."""
-    import re
     for manh in re.split(r"(\*\*[^*]+\*\*|`[^`]+`)", chu):
         if not manh:
             continue
@@ -182,62 +216,96 @@ def them_chu(p, chu, dam=False, nghieng=False, co=None):
 
 
 def gach(chu, cap=0):
-    p = doc.add_paragraph(style="List Bullet" if cap == 0 else "List Bullet 2")
-    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    p.paragraph_format.space_after = Pt(3)
+    """Gạch đầu dòng: style `-` của mẫu, cấp 2 là `c3`."""
+    p = doc.add_paragraph(style="-" if cap == 0 else "c3")
+    p.paragraph_format.keep_with_next = False
     them_chu(p, chu)
     return p
 
 
 def so_thu_tu(so, chu):
-    """Danh sách đánh số viết tay (List Number của python-docx đếm nối tiếp cả tài liệu)."""
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    """Danh sách đánh số viết tay, thân bài style `word`."""
+    p = doc.add_paragraph(style="word")
     p.paragraph_format.left_indent = Cm(1.6)
     p.paragraph_format.first_line_indent = Cm(-0.6)
-    p.paragraph_format.space_after = Pt(3)
     them_chu(p, f"{so}. {chu}")
+
+
+def tieu_de_1(ten, kieu, co_so):
+    """Tiêu đề cấp 1 mở một section mới như mẫu; co_so=True thì Word tự đánh "CHƯƠNG n." theo danh sách đa cấp của mẫu."""
+    global section_mo
+    het_section()
+    section_mo = kieu
+    p = doc.add_paragraph(ten, style="Heading 1")
+    p.paragraph_format.keep_with_next = True
+    if not co_so:                    # như các tiêu đề không số của mẫu: bỏ đánh số (numId 0), cỡ 16, thụt trái 0,5 cm
+        ppr = p._p.get_or_add_pPr()
+        num = OxmlElement("w:numPr")
+        for ten_th, gt in (("w:ilvl", "0"), ("w:numId", "0")):
+            e = OxmlElement(ten_th)
+            e.set(qn("w:val"), gt)
+            num.append(e)
+        ppr.insert(1 if ppr.find(qn("w:pStyle")) is not None else 0, num)
+        p.paragraph_format.left_indent = Cm(0.5)
+        p.paragraph_format.first_line_indent = Cm(0)
+        p.runs[0].font.size = Pt(16)
+    return p
 
 
 def tieu_de_chuong(ten):
     global chuong, dem_hinh, dem_bang
     chuong += 1
     dem_hinh = dem_bang = 0
-    doc.add_heading(f"CHƯƠNG {chuong}. {ten.upper()}", level=1).paragraph_format.page_break_before = True
+    tieu_de_1(ten.upper(), "c1" if chuong == 1 else "thuong", True)
 
 
 def muc(ten, cap=2):
-    doc.add_heading(ten, level=cap)
+    """Heading 2–3 của mẫu; số "1.1." / "1.1.1." do danh sách đa cấp của mẫu tự đánh nên bỏ số gõ tay."""
+    p = doc.add_paragraph(re.sub(r"^\d+(\.\d+)*\.\s*", "", ten), style=f"Heading {cap}")
+    p.paragraph_format.keep_with_next = True
 
 
 def hinh(duong_dan, chu_thich, rong=15.5, cao_toi_da=11.5, nguon=None):
+    """Ảnh trong đoạn style `anh`, chú thích dưới ảnh style `image`: "Hình c.n: ..." như mẫu."""
     global dem_hinh
     dem_hinh += 1
     w, h = Image.open(duong_dan).size
     rong = min(rong, cao_toi_da * w / h)
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p = doc.add_paragraph(style="anh")
     p.paragraph_format.keep_with_next = True
-    p.paragraph_format.space_after = Pt(0)
-    p.paragraph_format.line_spacing = 1.0
+    p.paragraph_format.left_indent = Cm(0)
+    p.paragraph_format.space_before = Pt(6)
     p.add_run().add_picture(str(duong_dan), width=Cm(rong))
     nhan = f"{chuong}.{dem_hinh}" if chuong else f"{dem_hinh}"
-    c = doc.add_paragraph(style="Chu thich hinh")
-    c.add_run(f"Hình {nhan}. {chu_thich}")
+    c = doc.add_paragraph(style="image")
+    c.paragraph_format.space_after = Pt(6)
+    c.add_run(f"Hình {nhan}: {chu_thich}")
     if nguon:
         r = c.add_run(f" (Nguồn: {nguon})")
         r.font.size = Pt(11)
     return nhan
 
 
+def doan_o(p, can=WD_ALIGN_PARAGRAPH.LEFT):
+    """Đoạn trong ô bảng như mẫu: style `word`, không thụt, giãn 1,1 dòng."""
+    p.style = doc.styles["word"]
+    p.alignment = can
+    pf = p.paragraph_format
+    pf.first_line_indent = Cm(0)
+    pf.line_spacing = 1.1
+    pf.space_before = pf.space_after = Pt(1)
+
+
 def bang(tieu_de, cot, dong, rong=None, co=11, can_so=True):
+    """Chú thích trên bảng style `table`: "Bảng c.n: ..."; bảng TableGrid, hàng tiêu đề in đậm, lặp lại khi sang trang."""
     global dem_bang
     nhan = None
     if tieu_de:                      # tieu_de=None: bảng không đánh số (ví dụ bảng viết tắt)
         dem_bang += 1
         nhan = f"{chuong}.{dem_bang}" if chuong else f"{dem_bang}"
-        c = doc.add_paragraph(style="Chu thich bang")
-        c.add_run(f"Bảng {nhan}. {tieu_de}")
+        c = doc.add_paragraph(style="table")
+        c.paragraph_format.keep_with_next = True
+        c.add_run(f"Bảng {nhan}: {tieu_de}")
     t = doc.add_table(rows=1, cols=len(cot))
     t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -247,8 +315,8 @@ def bang(tieu_de, cot, dong, rong=None, co=11, can_so=True):
         r = o.paragraphs[0].add_run(ten)
         r.bold = True
         r.font.size = Pt(co)
-        o.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
-        to_nen(o, "D9E2F3")
+        doan_o(o.paragraphs[0], WD_ALIGN_PARAGRAPH.CENTER)
+        o.paragraphs[0].paragraph_format.keep_with_next = True
     for d in dong:
         hang = t.add_row().cells
         for i, gt in enumerate(d):
@@ -258,14 +326,12 @@ def bang(tieu_de, cot, dong, rong=None, co=11, can_so=True):
             them_chu(p, str(gt), co=co)
             la_so = can_so and i > 0 and str(gt).replace(".", "").replace(",", "").replace(" ", "").replace("%", "") \
                 .replace("−", "").replace("-", "").replace("/", "").replace("×", "").replace("s", "").isdigit()
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER if la_so else WD_ALIGN_PARAGRAPH.LEFT
+            doan_o(p, WD_ALIGN_PARAGRAPH.CENTER if la_so else WD_ALIGN_PARAGRAPH.LEFT)
     for hang in t.rows:
         for o in hang.cells:
-            for p in o.paragraphs:
-                p.paragraph_format.space_after = Pt(1)
-                p.paragraph_format.space_before = Pt(1)
-                p.paragraph_format.line_spacing = 1.1
-                p.paragraph_format.first_line_indent = Cm(0)
+            va = OxmlElement("w:vAlign")
+            va.set(qn("w:val"), "center")
+            o._tc.get_or_add_tcPr().append(va)
     # nhắc Word lặp hàng tiêu đề khi bảng sang trang
     trpr = t.rows[0]._tr.get_or_add_trPr()
     e = OxmlElement("w:tblHeader")
@@ -275,13 +341,23 @@ def bang(tieu_de, cot, dong, rong=None, co=11, can_so=True):
         for hang in t.rows:
             for i, w in enumerate(rong):
                 hang.cells[i].width = Cm(w)
-    doc.add_paragraph().paragraph_format.space_after = Pt(2)
+    doc.add_paragraph(style="word").paragraph_format.space_after = Pt(4)
     return nhan
+
+
+def to_nen(o, mau):
+    tcpr = o._tc.get_or_add_tcPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), mau)
+    tcpr.append(shd)
 
 
 def ma_nguon(chu, tieu_de=None):
     if tieu_de:
-        p = doc.add_paragraph()
+        p = doc.add_paragraph(style="word")
+        p.paragraph_format.first_line_indent = Cm(0)
         r = p.add_run(tieu_de)
         r.italic = True
         r.font.size = Pt(11)
@@ -300,151 +376,55 @@ def ma_nguon(chu, tieu_de=None):
         r = p.add_run(dong_ma if dong_ma else " ")
         r.font.name = "Consolas"
         r._r.get_or_add_rPr().get_or_add_rFonts().set(qn("w:hAnsi"), "Consolas")
-    doc.add_paragraph().paragraph_format.space_after = Pt(2)
+    doc.add_paragraph(style="word").paragraph_format.space_after = Pt(4)
 
 
-def trang_moi():
-    doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+def cai_dat_kieu():
+    """Chỉ thêm style khối mã (mẫu không có); mọi style khác dùng nguyên của mẫu."""
+    ma = doc.styles.add_style("Ma nguon", 1)
+    ma.base_style = doc.styles["word"]
+    ma.font.name = "Consolas"
+    ma.font.size = Pt(8)
+    rf = ma.element.get_or_add_rPr().get_or_add_rFonts()
+    for k in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+        rf.set(qn(k), "Consolas")
+    pf = ma.paragraph_format
+    pf.first_line_indent = Cm(0)
+    pf.space_after = Pt(0)
+    pf.line_spacing = 1.0
+    pf.left_indent = Cm(0.3)
+    pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
 
 
-def tieu_de_khong_so(ten, vao_muc_luc=True):
-    """Tiêu đề cấp 1 không đánh số chương (mục lục, kết luận, tài liệu...)."""
-    if vao_muc_luc:
-        doc.add_heading(ten, level=1).paragraph_format.page_break_before = True
-        return
-    p = doc.add_paragraph()        # trông như Heading 1 nhưng không vào mục lục
-    p.paragraph_format.page_break_before = True
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_after = Pt(18)
-    r = p.add_run(ten)
-    r.bold = True
-    r.font.size = Pt(15)
-
-
-# ---------------------------------------------------------------- bìa
-def logo_huit():
-    """Cắt dải logo HUIT từ ảnh nền slide bìa của đề xuất (không tải gì mới)."""
-    from pptx import Presentation
-    p = Presentation(str(SLIDE_DE_XUAT))
-    for rel in p.slides[0].part.rels.values():
-        if "image" in rel.reltype:
-            im = Image.open(io.BytesIO(rel.target_part.blob)).convert("RGB")
-            if im.size[0] > 1000:
-                s = im.size[0] / 1229
-                cat = im.crop((int(462 * s), 0, int(770 * s), int(74 * s)))
-                buf = io.BytesIO()
-                cat.resize((cat.size[0] * 3, cat.size[1] * 3), Image.LANCZOS).save(buf, "PNG")
-                buf.seek(0)
-                return buf
-    return None
-
-
-def khung_trang(sec):
-    """Viền đôi quanh trang bìa."""
-    pgb = OxmlElement("w:pgBorders")
-    pgb.set(qn("w:offsetFrom"), "page")
-    for canh in ("top", "left", "bottom", "right"):
-        e = OxmlElement(f"w:{canh}")
-        e.set(qn("w:val"), "thinThickSmallGap")
-        e.set(qn("w:sz"), "24")
-        e.set(qn("w:space"), "24")
-        e.set(qn("w:color"), "0B4A8F")
-        pgb.append(e)
-    sec._sectPr.append(pgb)
-
-
-def bia():
-    sec = doc.sections[0]
-    khung_trang(sec)
-
-    def dong(chu, co=13, dam=False, sau=2, mau=None, nghieng=False):
-        p = doc.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_after = Pt(sau)
-        p.paragraph_format.line_spacing = 1.15
-        r = p.add_run(chu)
-        r.bold = dam
-        r.italic = nghieng
-        r.font.size = Pt(co)
-        if mau:
-            r.font.color.rgb = mau
-        return p
-
-    dong("BỘ CÔNG THƯƠNG", 14, True, 0)
-    dong("TRƯỜNG ĐẠI HỌC CÔNG THƯƠNG THÀNH PHỐ HỒ CHÍ MINH", 14, True, 0)
-    dong("KHOA CÔNG NGHỆ THÔNG TIN", 14, True, 4)
-    dong("─────────── ✦ ───────────", 12, False, 14)
-    lg = logo_huit()
-    if lg:
-        p = doc.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.add_run().add_picture(lg, width=Cm(8.5))
-        p.paragraph_format.space_after = Pt(26)
-    dong("BÁO CÁO ĐỒ ÁN", 22, True, 4, XANH)
-    dong("MÔN THỰC HÀNH BIG DATA", 16, True, 26, XANH)
-    dong("ĐỀ TÀI", 13, True, 4)
-    dong(TEN_DE_TAI, 17, True, 30, XANH)
-
-    t = doc.add_table(rows=0, cols=3)
-    t.alignment = WD_TABLE_ALIGNMENT.CENTER
-
-    def hang(a, b, c, dam=False):
-        o = t.add_row().cells
-        for i, chu in enumerate((a, b, c)):
-            o[i].text = ""
-            r = o[i].paragraphs[0].add_run(chu)
-            r.font.size = Pt(13)
-            r.bold = dam
-            o[i].paragraphs[0].paragraph_format.space_after = Pt(2)
-    hang("Giảng viên hướng dẫn:", "Trương Trung Tín", "", True)
-    hang("Lớp:", "14DHTH05 · Nhóm 7", "")
-    hang("Sinh viên thực hiện:", "", "MSSV", True)
-    for ten, mssv in NHOM:
-        hang("", ten, mssv)
-    for hang_ in t.rows:
-        for i, w in enumerate((5.2, 6.0, 3.4)):
-            hang_.cells[i].width = Cm(w)
-    for _ in range(5):
-        doc.add_paragraph().paragraph_format.space_after = Pt(0)
-    dong("TP. Hồ Chí Minh, tháng 12 năm 2026", 13, True, 0, nghieng=True)
-    # các phần sau sang section mới để bỏ viền trang và đánh số trang
-    s2 = doc.add_section(WD_SECTION.NEW_PAGE)
-    pgb = s2._sectPr.find(qn("w:pgBorders"))
-    if pgb is not None:
-        s2._sectPr.remove(pgb)
-    s2.footer.is_linked_to_previous = False
-    p = s2.footer.paragraphs[0]
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    truong(p, "PAGE", "1")
-    doc.sections[0].footer.is_linked_to_previous = False
+def tieu_de_khong_so(ten, kieu="thuong"):
+    """Tiêu đề cấp 1 không đánh số chương (lời cảm ơn, mục lục, tài liệu, phụ lục...)."""
+    return tieu_de_1(ten, kieu, False)
 
 
 # ---------------------------------------------------------------- phần đầu
 def phan_dau():
-    doc.add_heading("NHẬN XÉT CỦA GIẢNG VIÊN", level=1)
-    for _ in range(18):
-        p = doc.add_paragraph("." * 120)
-        p.paragraph_format.space_after = Pt(4)
-        p.runs[0].font.size = Pt(11)
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    p.add_run("TP. Hồ Chí Minh, ngày ..... tháng ..... năm 2026\n").italic = True
-    p.add_run("Giảng viên hướng dẫn").bold = True
-
-    tieu_de_khong_so("LỜI CẢM ƠN")
+    tieu_de_khong_so("LỜI CẢM ƠN", "dau")
     doan("Nhóm 7 xin cảm ơn thầy Trương Trung Tín đã hướng dẫn môn Thực hành Big Data, từ các buổi dựng Spark Standalone, Hadoop HDFS và YARN "
          "đến góp ý cho đề xuất đồ án. Những bài thực hành đó là nền để nhóm tự dựng được cụm xử lý cho dữ liệu vệ tinh trong đồ án này.")
     doan("Nhóm cũng cảm ơn NASA (Earthdata, GES DISC, Harmony, FIRMS), chương trình Copernicus của Liên minh châu Âu và Cơ quan Vũ trụ châu Âu (ESA), "
          "dự án Open-Meteo và GADM đã công bố miễn phí dữ liệu mà đồ án sử dụng.")
     doan("Báo cáo chắc chắn còn thiếu sót. Nhóm mong nhận được góp ý của thầy để hoàn thiện hơn.")
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    p.add_run("Nhóm 7 · Lớp 14DHTH05").bold = True
+    doan("Nhóm 7 · Lớp 14DHTH05", dam=True, can=WD_ALIGN_PARAGRAPH.RIGHT).paragraph_format.space_before = Pt(6)
+
+    tieu_de_khong_so("NHẬN XÉT CỦA GIẢNG VIÊN HƯỚNG DẪN", "roman")
+    for _ in range(18):             # dòng chấm để ghi nhận xét: một tab có dấu chấm dẫn chạy hết bề rộng chữ
+        p = doc.add_paragraph(style="word")
+        p.paragraph_format.first_line_indent = Cm(0)
+        p.paragraph_format.tab_stops.add_tab_stop(Pt(RONG_CHU / 20 - 1), 2, 1)   # tab phải, dẫn bằng dấu chấm
+        p.add_run("\t")
+    doan("TP. Hồ Chí Minh, ngày ..... tháng ..... năm 2026", nghieng=True,
+         can=WD_ALIGN_PARAGRAPH.RIGHT).paragraph_format.space_before = Pt(6)
+    doan("Giảng viên hướng dẫn", dam=True, can=WD_ALIGN_PARAGRAPH.CENTER).paragraph_format.left_indent = Cm(9)
 
     def doan_muc_luc():
         """Đoạn chứa trường TOC: dấu đoạn còn lại sau danh sách để rất nhỏ, khỏi tràn sang trang trắng."""
-        p = doc.add_paragraph()
-        p.paragraph_format.space_after = Pt(0)
+        p = doc.add_paragraph(style="word")
+        p.paragraph_format.first_line_indent = Cm(0)
         p.paragraph_format.line_spacing = 1.0
         rpr = OxmlElement("w:rPr")
         sz = OxmlElement("w:sz")
@@ -453,18 +433,15 @@ def phan_dau():
         p._p.get_or_add_pPr().append(rpr)
         return p
 
-    tieu_de_khong_so("MỤC LỤC", False)
-    truong(doan_muc_luc(), 'TOC \\o "1-3" \\h \\z \\u', "Nhấn F9 hoặc chạy lại script để cập nhật mục lục.")
-    tieu_de_khong_so("DANH MỤC HÌNH")
-    truong(doan_muc_luc(), 'TOC \\h \\z \\t "Chu thich hinh,1"', "Nhấn F9 để cập nhật.")
-    tieu_de_khong_so("DANH MỤC BẢNG")
-    truong(doan_muc_luc(), 'TOC \\h \\z \\t "Chu thich bang,1"', "Nhấn F9 để cập nhật.")
+    # trường mục lục và danh mục giống hệt mẫu
+    tieu_de_khong_so("MỤC LỤC", "roman")
+    truong(doan_muc_luc(), 'TOC \\o "2-4" \\h \\z \\t "Heading 1,1"', "Nhấn F9 hoặc chạy lại script để cập nhật mục lục.")
 
-    tieu_de_khong_so("DANH MỤC TỪ VIẾT TẮT")
+    tieu_de_khong_so("DANH MỤC CÁC KÝ HIỆU VÀ CHỮ VIẾT TẮT", "roman")
     tat = [
         ("AQE", "Adaptive Query Execution: Spark tự điều chỉnh kế hoạch chạy (gộp partition nhỏ) lúc đang chạy"),
         ("CMR", "Common Metadata Repository: kho metadata của NASA, dùng để tìm file theo thời gian và khung toạ độ"),
-        ("CO", "Carbon monoxide, khí cacbon monoxit"),
+        ("CO", "Carbon monoxide: khí cacbon monoxit"),
         ("FIRMS", "Fire Information for Resource Management System: hệ thống điểm cháy của NASA"),
         ("FRP", "Fire Radiative Power: công suất bức xạ của đám cháy (MW), thể hiện cường độ cháy"),
         ("GBT", "Gradient-Boosted Trees: mô hình cây tăng cường"),
@@ -481,7 +458,14 @@ def phan_dau():
         ("WSL", "Windows Subsystem for Linux: chạy Ubuntu trong Windows"),
         ("YARN", "Yet Another Resource Negotiator: bộ quản lý tài nguyên của Hadoop"),
     ]
-    bang(None, ["Viết tắt", "Ý nghĩa"], tat, rong=[2.8, 13.2], co=11, can_so=False)
+    # ba cột như mẫu: viết tắt, tiếng Anh, tiếng Việt ("-" khi không có tên tiếng Anh)
+    bang(None, ["Từ viết tắt", "Tiếng Anh", "Tiếng Việt"],
+         [(a, *(b.split(": ", 1) if ": " in b else ("-", b))) for a, b in tat], rong=[2.4, 6.0, 7.6], co=12, can_so=False)
+
+    tieu_de_khong_so("DANH MỤC HÌNH ẢNH", "roman")
+    truong(doan_muc_luc(), 'TOC \\h \\z \\t "image,1"', "Nhấn F9 để cập nhật.")
+    tieu_de_khong_so("DANH MỤC BẢNG BIỂU", "roman")
+    truong(doan_muc_luc(), 'TOC \\h \\z \\t "table,1"', "Nhấn F9 để cập nhật.")
 
 
 # ---------------------------------------------------------------- chương 1
@@ -1110,8 +1094,7 @@ def tai_lieu():
         "Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the interpretation and validation of cluster analysis. Journal of Computational and Applied Mathematics, 20, 53–65.",
     ]
     for i, d in enumerate(ds, 1):
-        p = doc.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        p = doc.add_paragraph(style="word")
         p.paragraph_format.left_indent = Cm(1)
         p.paragraph_format.first_line_indent = Cm(-1)
         p.paragraph_format.space_after = Pt(4)
@@ -1207,8 +1190,8 @@ def main():
     ap.add_argument("--khong-pdf", action="store_true")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
+    nen_mau()
     cai_dat_kieu()
-    bia()
     phan_dau()
     chuong_1()
     chuong_2()
@@ -1217,6 +1200,7 @@ def main():
     chuong_5()
     tai_lieu()
     phu_luc()
+    ket_thuc()
     RA.parent.mkdir(parents=True, exist_ok=True)
     doc.save(RA)
     print(f"Đã ghi {RA}")
